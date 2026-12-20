@@ -1,0 +1,684 @@
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  Plus,
+  Trash2,
+  Check,
+  X,
+  Upload,
+  Package,
+  IndianRupee,
+  Users,
+  ShoppingBag,
+  AlertTriangle,
+} from 'lucide-react';
+import { adminFetch, formatINR } from '../lib/api';
+
+interface Category {
+  _id: string;
+  name: string;
+  slug: string;
+  description: string;
+  image: string;
+  isActive: boolean;
+}
+
+interface Product {
+  _id: string;
+  name: string;
+  slug: string;
+  sku: string;
+  category: { _id: string; name: string } | string;
+  description: string;
+  fabricDetails: string;
+  price: number;
+  originalPrice: number;
+  stock: number;
+  isActive: boolean;
+  isNewArrival: boolean;
+  isFeatured: boolean;
+  images: Array<{ url: string; alt?: string }>;
+}
+
+interface Order {
+  _id: string;
+  orderNumber: string;
+  customerInfo: { name: string; email: string; phone: string };
+  totalAmount: number;
+  paymentMethod: string;
+  paymentStatus: string;
+  orderStatus: string;
+  trackingNumber?: string;
+  courierName?: string;
+  createdAt: string;
+}
+
+interface Review {
+  _id: string;
+  product: { name: string } | null;
+  customerName: string;
+  rating: number;
+  comment: string;
+  isVerifiedPurchase: boolean;
+  isApproved: boolean;
+}
+
+export function OverviewView() {
+  const { data, isLoading } = useQuery({
+    queryKey: ['admin-stats'],
+    queryFn: () =>
+      adminFetch<{
+        stats: {
+          totalProducts: number;
+          activeProducts: number;
+          lowStockProducts: number;
+          totalOrders: number;
+          pendingOrders: number;
+          totalCustomers: number;
+          pendingReviews: number;
+          totalRevenue: number;
+        };
+        recentOrders: Order[];
+      }>('/api/admin/stats'),
+  });
+
+  if (isLoading) return <div className="p-6 text-sm">Loading analytics...</div>;
+  const s = data?.stats;
+
+  const cards = [
+    { label: 'Total Revenue', value: formatINR(s?.totalRevenue || 0), icon: IndianRupee },
+    { label: 'Total Orders', value: s?.totalOrders ?? 0, icon: Package },
+    { label: 'Active Products', value: s?.activeProducts ?? 0, icon: ShoppingBag },
+    { label: 'Customers', value: s?.totalCustomers ?? 0, icon: Users },
+    { label: 'Low Stock Alerts', value: s?.lowStockProducts ?? 0, icon: AlertTriangle },
+  ];
+
+  return (
+    <div className="space-y-8">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        {cards.map((c) => (
+          <div
+            key={c.label}
+            className="rounded-2xl border border-[#E8E4DE] bg-white p-5 shadow-xs"
+          >
+            <div className="flex items-center justify-between text-[#671F32]">
+              <span className="text-xs uppercase tracking-[0.16em] text-[#24201E]/60">
+                {c.label}
+              </span>
+              <c.icon className="h-4 w-4 text-[#C5A46D]" />
+            </div>
+            <div className="mt-3 font-serif-editorial text-3xl text-[#24201E]">{c.value}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="rounded-2xl border border-[#E8E4DE] bg-white p-6">
+        <h2 className="font-serif-editorial text-2xl mb-4">Recent Orders</h2>
+        {!data?.recentOrders?.length ? (
+          <p className="text-sm text-[#24201E]/60">No orders placed yet.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-[#E8E4DE] text-xs uppercase text-[#24201E]/60">
+                <tr>
+                  <th className="py-2">Order #</th>
+                  <th className="py-2">Customer</th>
+                  <th className="py-2">Total</th>
+                  <th className="py-2">Payment</th>
+                  <th className="py-2">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E8E4DE]">
+                {data.recentOrders.map((o) => (
+                  <tr key={o._id}>
+                    <td className="py-3 font-semibold text-[#671F32]">{o.orderNumber}</td>
+                    <td className="py-3">{o.customerInfo.name}</td>
+                    <td className="py-3">{formatINR(o.totalAmount)}</td>
+                    <td className="py-3 uppercase text-xs">
+                      {o.paymentMethod} ({o.paymentStatus})
+                    </td>
+                    <td className="py-3 text-xs font-medium">{o.orderStatus}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function ProductsView() {
+  const qc = useQueryClient();
+  const [showForm, setShowForm] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [form, setForm] = useState({
+    name: '',
+    category: '',
+    description: '',
+    fabricDetails: '',
+    price: 12000,
+    originalPrice: 14000,
+    stock: 10,
+    imageUrl: '/images/cat-silk-sarees.jpg',
+    isNewArrival: true,
+    isActive: true,
+  });
+
+  const { data: prodData } = useQuery({
+    queryKey: ['admin-products'],
+    queryFn: () => adminFetch<{ products: Product[] }>('/api/admin/products'),
+  });
+
+  const { data: catData } = useQuery({
+    queryKey: ['admin-categories'],
+    queryFn: () => adminFetch<{ categories: Category[] }>('/api/admin/categories'),
+  });
+
+  const saveMut = useMutation({
+    mutationFn: () => {
+      const payload = {
+        name: form.name,
+        category: form.category || catData?.categories[0]?._id,
+        description: form.description || form.name,
+        fabricDetails: form.fabricDetails,
+        price: Number(form.price),
+        originalPrice: Number(form.originalPrice),
+        stock: Number(form.stock),
+        images: [{ url: form.imageUrl, alt: form.name }],
+        isNewArrival: form.isNewArrival,
+        isActive: form.isActive,
+      };
+      return editingId
+        ? adminFetch(`/api/admin/products/${editingId}`, {
+            method: 'PUT',
+            body: JSON.stringify(payload),
+          })
+        : adminFetch('/api/admin/products', {
+            method: 'POST',
+            body: JSON.stringify(payload),
+          });
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['admin-products'] });
+      setShowForm(false);
+      setEditingId(null);
+    },
+  });
+
+  const delMut = useMutation({
+    mutationFn: (id: string) => adminFetch(`/api/admin/products/${id}`, { method: 'DELETE' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-products'] }),
+  });
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    try {
+      const fd = new FormData();
+      fd.append('image', file);
+      const res = await adminFetch<{ url: string }>('/api/admin/upload', {
+        method: 'POST',
+        body: fd,
+      });
+      setForm((f) => ({ ...f, imageUrl: res.url }));
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <h2 className="font-serif-editorial text-3xl">Products Catalog</h2>
+        <button
+          onClick={() => {
+            setEditingId(null);
+            setForm({
+              name: '',
+              category: catData?.categories[0]?._id || '',
+              description: '',
+              fabricDetails: '',
+              price: 12000,
+              originalPrice: 14000,
+              stock: 10,
+              imageUrl: '/images/cat-silk-sarees.jpg',
+              isNewArrival: true,
+              isActive: true,
+            });
+            setShowForm(true);
+          }}
+          className="inline-flex items-center gap-2 rounded-full bg-[#671F32] px-5 py-2.5 text-xs uppercase tracking-[0.16em] text-white"
+        >
+          <Plus className="h-4 w-4" /> Add Product
+        </button>
+      </div>
+
+      {showForm && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            saveMut.mutate();
+          }}
+          className="rounded-2xl border border-[#C5A46D] bg-white p-6 space-y-4"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <input
+              required
+              placeholder="Product Name"
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              className="rounded-xl border border-[#E8E4DE] px-4 py-2.5 text-sm"
+            />
+            <select
+              value={form.category}
+              onChange={(e) => setForm({ ...form, category: e.target.value })}
+              className="rounded-xl border border-[#E8E4DE] px-4 py-2.5 text-sm"
+            >
+              {catData?.categories.map((c) => (
+                <option key={c._id} value={c._id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+            <input
+              type="number"
+              required
+              placeholder="Selling Price (INR)"
+              value={form.price}
+              onChange={(e) => setForm({ ...form, price: Number(e.target.value) })}
+              className="rounded-xl border border-[#E8E4DE] px-4 py-2.5 text-sm"
+            />
+            <input
+              type="number"
+              required
+              placeholder="Original Price (INR)"
+              value={form.originalPrice}
+              onChange={(e) => setForm({ ...form, originalPrice: Number(e.target.value) })}
+              className="rounded-xl border border-[#E8E4DE] px-4 py-2.5 text-sm"
+            />
+            <input
+              type="number"
+              required
+              placeholder="Stock"
+              value={form.stock}
+              onChange={(e) => setForm({ ...form, stock: Number(e.target.value) })}
+              className="rounded-xl border border-[#E8E4DE] px-4 py-2.5 text-sm"
+            />
+            <div className="flex items-center gap-2">
+              <input
+                placeholder="Image URL"
+                value={form.imageUrl}
+                onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
+                className="flex-1 rounded-xl border border-[#E8E4DE] px-4 py-2.5 text-sm"
+              />
+              <label className="cursor-pointer rounded-xl border border-[#E8E4DE] px-3 py-2.5 text-xs flex items-center gap-1 hover:bg-[#F1ECE3]">
+                <Upload className="h-3.5 w-3.5" />
+                <span>{uploading ? '...' : 'Upload'}</span>
+                <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
+              </label>
+            </div>
+            <textarea
+              placeholder="Description"
+              value={form.description}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+              className="sm:col-span-2 rounded-xl border border-[#E8E4DE] px-4 py-2.5 text-sm"
+            />
+          </div>
+
+          <div className="flex items-center gap-6 text-sm">
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={form.isNewArrival}
+                onChange={(e) => setForm({ ...form, isNewArrival: e.target.checked })}
+                className="accent-[#671F32]"
+              />
+              New Arrival
+            </label>
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={form.isActive}
+                onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
+                className="accent-[#671F32]"
+              />
+              Active
+            </label>
+          </div>
+
+          <div className="flex gap-3">
+            <button
+              type="submit"
+              className="rounded-full bg-[#671F32] px-6 py-2 text-xs uppercase tracking-[0.16em] text-white"
+            >
+              {editingId ? 'Update Product' : 'Create Product'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowForm(false)}
+              className="rounded-full border border-[#E8E4DE] px-6 py-2 text-xs uppercase"
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+
+      <div className="rounded-2xl border border-[#E8E4DE] bg-white overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-[#E8E4DE] bg-[#FAF8F3] text-xs uppercase text-[#24201E]/60">
+            <tr>
+              <th className="p-4">Product</th>
+              <th className="p-4">Category</th>
+              <th className="p-4">Price</th>
+              <th className="p-4">Stock</th>
+              <th className="p-4">Status</th>
+              <th className="p-4 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[#E8E4DE]">
+            {prodData?.products.map((p) => (
+              <tr key={p._id}>
+                <td className="p-4 flex items-center gap-3">
+                  <img
+                    src={p.images[0]?.url}
+                    alt={p.name}
+                    className="h-12 w-10 rounded-lg object-cover"
+                  />
+                  <div>
+                    <div className="font-medium">{p.name}</div>
+                    <div className="text-xs text-[#24201E]/55">{p.sku}</div>
+                  </div>
+                </td>
+                <td className="p-4 text-xs">
+                  {typeof p.category === 'object' ? p.category?.name : ''}
+                </td>
+                <td className="p-4 font-semibold">{formatINR(p.price)}</td>
+                <td className="p-4">{p.stock}</td>
+                <td className="p-4">
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] ${
+                      p.isActive ? 'bg-emerald-50 text-emerald-800' : 'bg-gray-100 text-gray-600'
+                    }`}
+                  >
+                    {p.isActive ? 'Active' : 'Hidden'}
+                  </span>
+                </td>
+                <td className="p-4 text-right space-x-2">
+                  <button
+                    onClick={() => {
+                      setEditingId(p._id);
+                      setForm({
+                        name: p.name,
+                        category: typeof p.category === 'object' ? p.category._id : p.category,
+                        description: p.description,
+                        fabricDetails: p.fabricDetails || '',
+                        price: p.price,
+                        originalPrice: p.originalPrice,
+                        stock: p.stock,
+                        imageUrl: p.images[0]?.url || '',
+                        isNewArrival: p.isNewArrival,
+                        isActive: p.isActive,
+                      });
+                      setShowForm(true);
+                    }}
+                    className="text-xs text-[#671F32] hover:underline"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    onClick={() => delMut.mutate(p._id)}
+                    className="text-red-600 hover:text-red-800 inline-flex align-middle"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+export function OrdersView() {
+  const qc = useQueryClient();
+  const { data } = useQuery({
+    queryKey: ['admin-orders'],
+    queryFn: () => adminFetch<{ orders: Order[]; statuses: string[] }>('/api/admin/orders'),
+  });
+
+  const updateMut = useMutation({
+    mutationFn: ({ id, orderStatus }: { id: string; orderStatus: string }) =>
+      adminFetch(`/api/admin/orders/${id}/status`, {
+        method: 'PUT',
+        body: JSON.stringify({ orderStatus }),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['admin-orders'] });
+      qc.invalidateQueries({ queryKey: ['admin-stats'] });
+    },
+  });
+
+  return (
+    <div className="space-y-6">
+      <h2 className="font-serif-editorial text-3xl">Orders Management</h2>
+      <div className="rounded-2xl border border-[#E8E4DE] bg-white overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-[#E8E4DE] bg-[#FAF8F3] text-xs uppercase text-[#24201E]/60">
+            <tr>
+              <th className="p-4">Order #</th>
+              <th className="p-4">Customer</th>
+              <th className="p-4">Total</th>
+              <th className="p-4">Payment</th>
+              <th className="p-4">Update Status</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[#E8E4DE]">
+            {data?.orders.map((o) => (
+              <tr key={o._id}>
+                <td className="p-4 font-semibold text-[#671F32]">{o.orderNumber}</td>
+                <td className="p-4">
+                  <div>{o.customerInfo.name}</div>
+                  <div className="text-xs text-[#24201E]/60">{o.customerInfo.phone}</div>
+                </td>
+                <td className="p-4 font-semibold">{formatINR(o.totalAmount)}</td>
+                <td className="p-4 text-xs uppercase">
+                  {o.paymentMethod} • {o.paymentStatus}
+                </td>
+                <td className="p-4">
+                  <select
+                    value={o.orderStatus}
+                    onChange={(e) => updateMut.mutate({ id: o._id, orderStatus: e.target.value })}
+                    className="rounded-xl border border-[#E8E4DE] bg-white px-3 py-1.5 text-xs"
+                  >
+                    {data.statuses.map((st) => (
+                      <option key={st} value={st}>
+                        {st}
+                      </option>
+                    ))}
+                  </select>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+export function ReviewsView() {
+  const qc = useQueryClient();
+  const { data } = useQuery({
+    queryKey: ['admin-reviews'],
+    queryFn: () => adminFetch<{ reviews: Review[] }>('/api/admin/reviews'),
+  });
+
+  const approveMut = useMutation({
+    mutationFn: ({ id, isApproved }: { id: string; isApproved: boolean }) =>
+      adminFetch(`/api/admin/reviews/${id}/approve`, {
+        method: 'PUT',
+        body: JSON.stringify({ isApproved }),
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-reviews'] }),
+  });
+
+  const delMut = useMutation({
+    mutationFn: (id: string) => adminFetch(`/api/admin/reviews/${id}`, { method: 'DELETE' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-reviews'] }),
+  });
+
+  return (
+    <div className="space-y-6">
+      <h2 className="font-serif-editorial text-3xl">Review Moderation</h2>
+      {!data?.reviews?.length ? (
+        <div className="rounded-2xl border border-[#E8E4DE] bg-white p-8 text-sm text-[#24201E]/65">
+          No customer reviews submitted yet.
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {data.reviews.map((r) => (
+            <div
+              key={r._id}
+              className="rounded-2xl border border-[#E8E4DE] bg-white p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+            >
+              <div>
+                <div className="text-sm font-semibold">
+                  {r.customerName} • {r.rating}/5 ★{' '}
+                  {r.isVerifiedPurchase && (
+                    <span className="text-xs text-[#671F32]">(Verified Purchase)</span>
+                  )}
+                </div>
+                <div className="text-xs text-[#24201E]/60">{r.product?.name}</div>
+                <p className="mt-1 text-sm text-[#24201E]/80">{r.comment}</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => approveMut.mutate({ id: r._id, isApproved: !r.isApproved })}
+                  className={`inline-flex items-center gap-1 rounded-full px-4 py-1.5 text-xs ${
+                    r.isApproved
+                      ? 'bg-emerald-50 text-emerald-800'
+                      : 'bg-[#671F32] text-white'
+                  }`}
+                >
+                  {r.isApproved ? <Check className="h-3.5 w-3.5" /> : null}
+                  {r.isApproved ? 'Approved' : 'Approve'}
+                </button>
+                <button
+                  onClick={() => delMut.mutate(r._id)}
+                  className="rounded-full border border-[#E8E4DE] p-2 text-red-600"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function SettingsView() {
+  const qc = useQueryClient();
+  const { data } = useQuery({
+    queryKey: ['public-settings'],
+    queryFn: () => adminFetch<{ settings: Record<string, unknown> }>('/api/settings'),
+  });
+
+  const [form, setForm] = useState<Record<string, unknown> | null>(null);
+  const current = form || data?.settings || {};
+
+  const saveMut = useMutation({
+    mutationFn: () =>
+      adminFetch('/api/admin/settings', {
+        method: 'PUT',
+        body: JSON.stringify(current),
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['public-settings'] }),
+  });
+
+  return (
+    <div className="max-w-2xl space-y-6">
+      <h2 className="font-serif-editorial text-3xl">Store Settings</h2>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          saveMut.mutate();
+        }}
+        className="rounded-2xl border border-[#E8E4DE] bg-white p-6 space-y-4"
+      >
+        <div>
+          <label className="block text-xs uppercase tracking-[0.16em] text-[#24201E]/60 mb-1">
+            WhatsApp Concierge Number (with country code)
+          </label>
+          <input
+            value={String(current.whatsappNumber || '')}
+            onChange={(e) => setForm({ ...current, whatsappNumber: e.target.value })}
+            className="w-full rounded-xl border border-[#E8E4DE] px-4 py-2.5 text-sm"
+          />
+        </div>
+        <div>
+          <label className="block text-xs uppercase tracking-[0.16em] text-[#24201E]/60 mb-1">
+            Store Address
+          </label>
+          <input
+            value={String(current.storeAddress || '')}
+            onChange={(e) => setForm({ ...current, storeAddress: e.target.value })}
+            className="w-full rounded-xl border border-[#E8E4DE] px-4 py-2.5 text-sm"
+          />
+        </div>
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs uppercase tracking-[0.16em] text-[#24201E]/60 mb-1">
+              Free Shipping Above (₹)
+            </label>
+            <input
+              type="number"
+              value={Number(current.freeShippingThreshold || 2999)}
+              onChange={(e) =>
+                setForm({ ...current, freeShippingThreshold: Number(e.target.value) })
+              }
+              className="w-full rounded-xl border border-[#E8E4DE] px-4 py-2.5 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs uppercase tracking-[0.16em] text-[#24201E]/60 mb-1">
+              Standard Shipping (₹)
+            </label>
+            <input
+              type="number"
+              value={Number(current.standardShippingCharge || 149)}
+              onChange={(e) =>
+                setForm({ ...current, standardShippingCharge: Number(e.target.value) })
+              }
+              className="w-full rounded-xl border border-[#E8E4DE] px-4 py-2.5 text-sm"
+            />
+          </div>
+        </div>
+        <label className="flex items-center gap-2.5 text-sm">
+          <input
+            type="checkbox"
+            checked={Boolean(current.codEnabled)}
+            onChange={(e) => setForm({ ...current, codEnabled: e.target.checked })}
+            className="accent-[#671F32]"
+          />
+          Enable Cash on Delivery (COD)
+        </label>
+        <button
+          type="submit"
+          className="rounded-full bg-[#671F32] px-7 py-3 text-xs uppercase tracking-[0.18em] text-white"
+        >
+          {saveMut.isPending ? 'Saving...' : 'Save Settings'}
+        </button>
+        {saveMut.isSuccess && <p className="text-xs text-emerald-700">Settings updated.</p>}
+      </form>
+    </div>
+  );
+}
