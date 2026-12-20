@@ -154,6 +154,7 @@ export function ProductsView() {
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState('');
   const [form, setForm] = useState({
     name: '',
     category: '',
@@ -217,6 +218,7 @@ export function ProductsView() {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploading(true);
+    setUploadError('');
     try {
       const fd = new FormData();
       fd.append('image', file);
@@ -224,9 +226,14 @@ export function ProductsView() {
         method: 'POST',
         body: fd,
       });
-      setForm((f) => ({ ...f, imageUrl: res.url }));
+      const apiBase = import.meta.env.VITE_API_URL || '';
+      const resolvedUrl = res.url.startsWith('/uploads') ? `${apiBase}${res.url}` : res.url;
+      setForm((f) => ({ ...f, imageUrl: resolvedUrl }));
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : 'Image upload failed');
     } finally {
       setUploading(false);
+      e.target.value = '';
     }
   };
 
@@ -308,18 +315,28 @@ export function ProductsView() {
               onChange={(e) => setForm({ ...form, stock: Number(e.target.value) })}
               className="rounded-xl border border-[#E8E4DE] px-4 py-2.5 text-sm"
             />
-            <div className="flex items-center gap-2">
-              <input
-                placeholder="Image URL"
-                value={form.imageUrl}
-                onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
-                className="flex-1 rounded-xl border border-[#E8E4DE] px-4 py-2.5 text-sm"
-              />
-              <label className="cursor-pointer rounded-xl border border-[#E8E4DE] px-3 py-2.5 text-xs flex items-center gap-1 hover:bg-[#F1ECE3]">
-                <Upload className="h-3.5 w-3.5" />
-                <span>{uploading ? '...' : 'Upload'}</span>
-                <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
-              </label>
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                {form.imageUrl && (
+                  <img
+                    src={form.imageUrl}
+                    alt="Preview"
+                    className="h-10 w-10 rounded-lg object-cover border border-[#E8E4DE] shrink-0"
+                  />
+                )}
+                <input
+                  placeholder="Image URL"
+                  value={form.imageUrl}
+                  onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
+                  className="flex-1 rounded-xl border border-[#E8E4DE] px-4 py-2.5 text-sm"
+                />
+                <label className="cursor-pointer rounded-xl border border-[#E8E4DE] px-3 py-2.5 text-xs flex items-center gap-1 hover:bg-[#F1ECE3]">
+                  <Upload className="h-3.5 w-3.5" />
+                  <span>{uploading ? 'Uploading...' : 'Upload'}</span>
+                  <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
+                </label>
+              </div>
+              {uploadError && <p className="text-xs text-red-700">{uploadError}</p>}
             </div>
             <textarea
               placeholder="Description"

@@ -62,7 +62,6 @@ export async function uploadImageBuffer(
         Key: key,
         Body: fileBuffer,
         ContentType: contentType,
-        ACL: 'public-read',
       })
     );
     const base = process.env.AWS_ENDPOINT_URL_S3.replace(/\/$/, '');
