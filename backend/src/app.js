@@ -16,6 +16,7 @@ import reviewRoutes from './routes/reviewRoutes.js';
 import newsletterRoutes from './routes/newsletterRoutes.js';
 import settingsRoutes from './routes/settingsRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
+import { getS3Object } from './config/cloudinary.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -66,6 +67,27 @@ const authLimiter = rateLimit({
 
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', service: 'laxmi-silks-api', timestamp: new Date().toISOString() });
+});
+
+app.get('/api/media/*', async (req, res, next) => {
+  try {
+    const key = req.params[0];
+    if (!key) return res.status(400).json({ message: 'Media key required' });
+    const obj = await getS3Object(key);
+    if (obj.ContentType) res.setHeader('Content-Type', obj.ContentType);
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    if (obj.Body && typeof obj.Body.pipe === 'function') {
+      obj.Body.pipe(res);
+    } else {
+      const bytes = await obj.Body.transformToByteArray();
+      res.send(Buffer.from(bytes));
+    }
+  } catch (err) {
+    if (err.name === 'NoSuchKey' || err.$metadata?.httpStatusCode === 404) {
+      return res.status(404).json({ message: 'Image not found' });
+    }
+    next(err);
+  }
 });
 
 app.use('/api/auth', authLimiter, authRoutes);

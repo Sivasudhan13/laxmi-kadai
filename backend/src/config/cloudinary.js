@@ -1,5 +1,5 @@
 import { v2 as cloudinary } from 'cloudinary';
-import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
+import { S3Client, PutObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -64,9 +64,8 @@ export async function uploadImageBuffer(
         ContentType: contentType,
       })
     );
-    const base = process.env.AWS_ENDPOINT_URL_S3.replace(/\/$/, '');
     return {
-      url: `${base}/${bucket}/${key}`,
+      url: `/api/media/${key}`,
       publicId: `s3:${key}`,
     };
   }
@@ -94,4 +93,17 @@ export async function uploadImageBuffer(
     url: `/uploads/${safeName}`,
     publicId: `local:${safeName}`,
   };
+}
+
+export async function getS3Object(key) {
+  if (!isS3Configured()) {
+    throw new Error('S3 storage is not configured');
+  }
+  const s3 = getS3Client();
+  return s3.send(
+    new GetObjectCommand({
+      Bucket: process.env.AWS_S3_BUCKET,
+      Key: key,
+    })
+  );
 }

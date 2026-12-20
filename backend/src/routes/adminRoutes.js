@@ -78,7 +78,9 @@ router.post('/upload', upload.single('image'), async (req, res, next) => {
       'laxmi-silks',
       req.file.mimetype
     );
-    res.status(201).json(uploaded);
+    const origin = process.env.BACKEND_URL || `${req.protocol}://${req.get('host')}`;
+    const resolvedUrl = uploaded.url.startsWith('/') ? `${origin}${uploaded.url}` : uploaded.url;
+    res.status(201).json({ ...uploaded, url: resolvedUrl });
   } catch (err) {
     next(err);
   }
