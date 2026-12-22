@@ -64,7 +64,7 @@ interface Review {
 }
 
 export function OverviewView() {
-  const { data, isLoading } = useQuery({
+  const { data: statsData, isLoading } = useQuery({
     queryKey: ['admin-stats'],
     queryFn: () =>
       adminFetch<{
@@ -82,40 +82,221 @@ export function OverviewView() {
       }>('/api/admin/stats'),
   });
 
-  if (isLoading) return <div className="p-6 text-sm">Loading analytics...</div>;
-  const s = data?.stats;
+  const { data: analyticsData } = useQuery({
+    queryKey: ['admin-analytics'],
+    queryFn: () =>
+      adminFetch<{
+        analytics: {
+          combinedRevenue: number;
+          onlineRevenue: number;
+          retailPosRevenue: number;
+          wholesaleRevenue: number;
+          todayRevenue: number;
+          monthRevenue: number;
+          onlineOrdersCount: number;
+          retailInvoicesCount: number;
+          wholesaleInvoicesCount: number;
+          totalProducts: number;
+          lowStockCount: number;
+          erpStockValuation: number;
+          totalCrmCustomers: number;
+          pendingReviews: number;
+          wholesaleBuyersCount: number;
+          wholesaleOutstanding: number;
+        };
+        dailyTrend: Array<{
+          label: string;
+          online: number;
+          retail: number;
+          wholesale: number;
+          total: number;
+        }>;
+        paymentBreakdown: Array<{ method: string; amount: number }>;
+        topProducts: Array<{
+          _id: string;
+          name: string;
+          sku: string;
+          price: number;
+          stock: number;
+          salesCount: number;
+        }>;
+      }>('/api/admin/analytics'),
+  });
 
-  const cards = [
-    { label: 'Total Revenue', value: formatINR(s?.totalRevenue || 0), icon: IndianRupee },
-    { label: 'Total Orders', value: s?.totalOrders ?? 0, icon: Package },
-    { label: 'Active Products', value: s?.activeProducts ?? 0, icon: ShoppingBag },
-    { label: 'Customers', value: s?.totalCustomers ?? 0, icon: Users },
-    { label: 'Low Stock Alerts', value: s?.lowStockProducts ?? 0, icon: AlertTriangle },
+  if (isLoading) return <div className="p-6 text-sm">Loading analytics...</div>;
+  const a = analyticsData?.analytics;
+  const s = statsData?.stats;
+
+  const kpis = [
+    {
+      label: 'Combined Revenue',
+      value: formatINR(a?.combinedRevenue ?? s?.totalRevenue ?? 0),
+      sub: `Today: ${formatINR(a?.todayRevenue || 0)} • Month: ${formatINR(a?.monthRevenue || 0)}`,
+      icon: IndianRupee,
+    },
+    {
+      label: 'Online Store',
+      value: formatINR(a?.onlineRevenue || 0),
+      sub: `${a?.onlineOrdersCount ?? s?.totalOrders ?? 0} online orders`,
+      icon: ShoppingBag,
+    },
+    {
+      label: 'Local Shop POS',
+      value: formatINR(a?.retailPosRevenue || 0),
+      sub: `${a?.retailInvoicesCount ?? 0} retail bills`,
+      icon: Package,
+    },
+    {
+      label: 'Wholesale B2B',
+      value: formatINR(a?.wholesaleRevenue || 0),
+      sub: `Outstanding: ${formatINR(a?.wholesaleOutstanding || 0)}`,
+      icon: Users,
+    },
+    {
+      label: 'ERP Stock Valuation',
+      value: formatINR(a?.erpStockValuation || 0),
+      sub: `${a?.lowStockCount ?? s?.lowStockProducts ?? 0} low stock alerts`,
+      icon: AlertTriangle,
+    },
   ];
+
+  const maxDaily = Math.max(
+    1,
+    ...(analyticsData?.dailyTrend || []).map((d) => d.total)
+  );
 
   return (
     <div className="space-y-8">
+      <div>
+        <h2 className="font-serif-editorial text-3xl text-[#24201E]">
+          Whole Business Analytics
+        </h2>
+        <p className="text-xs text-[#24201E]/65">
+          Unified performance across Online E-Commerce, Local Shop POS, Wholesale B2B, CRM ({a?.totalCrmCustomers ?? 0} patrons), and ERP Inventory.
+        </p>
+      </div>
+
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        {cards.map((c) => (
+        {kpis.map((c) => (
           <div
             key={c.label}
             className="rounded-2xl border border-[#E8E4DE] bg-white p-5 shadow-xs"
           >
             <div className="flex items-center justify-between text-[#671F32]">
-              <span className="text-xs uppercase tracking-[0.16em] text-[#24201E]/60">
+              <span className="text-xs uppercase tracking-[0.14em] text-[#24201E]/60">
                 {c.label}
               </span>
               <c.icon className="h-4 w-4 text-[#C5A46D]" />
             </div>
-            <div className="mt-3 font-serif-editorial text-3xl text-[#24201E]">{c.value}</div>
+            <div className="mt-2.5 font-serif-editorial text-3xl text-[#24201E]">{c.value}</div>
+            <div className="mt-1 text-[11px] text-[#24201E]/60">{c.sub}</div>
           </div>
         ))}
       </div>
 
+      {/* 7-Day Revenue Trend + Payment Breakdown */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="lg:col-span-7 rounded-2xl border border-[#E8E4DE] bg-white p-6">
+          <div className="flex items-center justify-between mb-6">
+            <h3 className="font-serif-editorial text-2xl">7-Day Revenue Trend</h3>
+            <div className="flex items-center gap-3 text-[11px]">
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2.5 w-2.5 rounded-full bg-[#671F32]" /> Online
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2.5 w-2.5 rounded-full bg-[#C5A46D]" /> Local POS
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2.5 w-2.5 rounded-full bg-[#3F1525]" /> Wholesale
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-7 gap-3 items-end h-44 pt-4">
+            {(analyticsData?.dailyTrend || []).map((day) => {
+              const heightPct = Math.max(6, Math.round((day.total / maxDaily) * 100));
+              return (
+                <div key={day.label} className="flex flex-col items-center gap-2 h-full justify-end">
+                  <div className="text-[10px] font-semibold text-[#24201E]/70">
+                    {day.total > 0 ? formatINR(day.total) : '—'}
+                  </div>
+                  <div
+                    style={{ height: `${heightPct}%` }}
+                    className="w-full max-w-[36px] rounded-t-lg overflow-hidden flex flex-col justify-end bg-[#F1ECE3]"
+                  >
+                    {day.wholesale > 0 && (
+                      <div
+                        style={{ height: `${(day.wholesale / day.total) * 100}%` }}
+                        className="bg-[#3F1525] w-full"
+                      />
+                    )}
+                    {day.retail > 0 && (
+                      <div
+                        style={{ height: `${(day.retail / day.total) * 100}%` }}
+                        className="bg-[#C5A46D] w-full"
+                      />
+                    )}
+                    {day.online > 0 && (
+                      <div
+                        style={{ height: `${(day.online / day.total) * 100}%` }}
+                        className="bg-[#671F32] w-full"
+                      />
+                    )}
+                  </div>
+                  <span className="text-[10px] text-[#24201E]/60 text-center">{day.label}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="lg:col-span-5 rounded-2xl border border-[#E8E4DE] bg-white p-6 space-y-5">
+          <h3 className="font-serif-editorial text-2xl">Payment Channels</h3>
+          {!analyticsData?.paymentBreakdown?.length ? (
+            <p className="text-xs text-[#24201E]/60">No transactions recorded yet.</p>
+          ) : (
+            <div className="space-y-3">
+              {analyticsData.paymentBreakdown.map((p) => {
+                const pct = a?.combinedRevenue
+                  ? Math.round((p.amount / a.combinedRevenue) * 100)
+                  : 0;
+                return (
+                  <div key={p.method} className="space-y-1">
+                    <div className="flex justify-between text-xs">
+                      <span className="font-medium">{p.method}</span>
+                      <span className="font-semibold">
+                        {formatINR(p.amount)} ({pct}%)
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full rounded-full bg-[#F1ECE3] overflow-hidden">
+                      <div style={{ width: `${pct}%` }} className="h-full bg-[#671F32]" />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          <div className="pt-4 border-t border-[#E8E4DE]">
+            <h4 className="text-xs uppercase tracking-[0.16em] text-[#671F32] font-semibold mb-3">
+              Top Selling Products
+            </h4>
+            <div className="space-y-2 text-xs">
+              {(analyticsData?.topProducts || []).map((tp) => (
+                <div key={tp._id} className="flex justify-between">
+                  <span className="truncate max-w-[200px]">{tp.name}</span>
+                  <span className="font-semibold text-[#671F32]">{tp.salesCount} sold</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div className="rounded-2xl border border-[#E8E4DE] bg-white p-6">
-        <h2 className="font-serif-editorial text-2xl mb-4">Recent Orders</h2>
-        {!data?.recentOrders?.length ? (
-          <p className="text-sm text-[#24201E]/60">No orders placed yet.</p>
+        <h2 className="font-serif-editorial text-2xl mb-4">Recent Online Orders</h2>
+        {!statsData?.recentOrders?.length ? (
+          <p className="text-sm text-[#24201E]/60">No online orders placed yet.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
@@ -129,7 +310,7 @@ export function OverviewView() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E8E4DE]">
-                {data.recentOrders.map((o) => (
+                {statsData.recentOrders.map((o) => (
                   <tr key={o._id}>
                     <td className="py-3 font-semibold text-[#671F32]">{o.orderNumber}</td>
                     <td className="py-3">{o.customerInfo.name}</td>

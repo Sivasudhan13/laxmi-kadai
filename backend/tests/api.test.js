@@ -168,4 +168,168 @@ describe('LAXMI Backend API Integration Tests', () => {
     const statsData = await statsRes.json();
     assert.equal(statsData.stats.totalProducts, 10);
   });
+
+  it('POS Billing sends WhatsApp to filled customer number, updates CRM, and ERP PO restocks inventory', async () => {
+    const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'admin@laxmisilks.com',
+        password: 'Admin@Laxmi2026',
+      }),
+    });
+    const { token } = await loginRes.json();
+
+    const prodRes = await fetch(`${baseUrl}/api/products?limit=1`);
+    const { products } = await prodRes.json();
+    const product = products[0];
+    const startStock = product.stock;
+
+    // 1. Create POS Bill for walk-in customer
+    const billRes = await fetch(`${baseUrl}/api/admin/invoices`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        customerName: 'Meenakshi Sundaram',
+        customerPhone: '9845012345',
+        items: [{ productId: product._id, quantity: 1 }],
+        gstPercent: 5,
+        paymentMethod: 'UPI',
+      }),
+    });
+    assert.equal(billRes.status, 201);
+    const billData = await billRes.json();
+    assert.ok(billData.invoice.invoiceNumber.startsWith('INV-'));
+    assert.ok(billData.whatsappUrl.startsWith('https://wa.me/919845012345?text='));
+    assert.equal(billData.crmCustomer.visitCount, 1);
+
+    // 2. Verify ERP stock decremented
+    const invRes1 = await fetch(`${baseUrl}/api/admin/erp/inventory`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const inv1 = await invRes1.json();
+    const updated1 = inv1.products.find((p) => p._id === product._id);
+    assert.equal(updated1.stock, startStock - 1);
+
+    // 3. Create Supplier & Purchase Order, then mark Received
+    const supRes = await fetch(`${baseUrl}/api/admin/erp/suppliers`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ name: 'Kanchipuram Weavers Guild', phone: '9900112233' }),
+    });
+    assert.equal(supRes.status, 201);
+    const { supplier } = await supRes.json();
+
+    const poRes = await fetch(`${baseUrl}/api/admin/erp/purchase-orders`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        supplierId: supplier._id,
+        items: [{ productId: product._id, quantity: 5, unitCost: 12000 }],
+      }),
+    });
+    assert.equal(poRes.status, 201);
+    const { purchaseOrder } = await poRes.json();
+
+    const recvRes = await fetch(
+      `${baseUrl}/api/admin/erp/purchase-orders/${purchaseOrder._id}/status`,
+      {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ status: 'Received' }),
+      }
+    );
+    assert.equal(recvRes.status, 200);
+
+    // 4. Verify ERP stock incremented by 5
+    const invRes2 = await fetch(`${baseUrl}/api/admin/erp/inventory`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const inv2 = await invRes2.json();
+    const updated2 = inv2.products.find((p) => p._id === product._id);
+    assert.equal(updated2.stock, startStock - 1 + 5);
+
+    // 5. Wholesale ERP buyer + Wholesale Bill with optional product details + Whole Analytics
+    const buyerRes = await fetch(`${baseUrl}/api/admin/erp/wholesale-buyers`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        businessName: 'Sri Devi Silk Emporium',
+        contactPerson: 'Karthik',
+        phone: '9880011223',
+        gstin: '29ABCDE1234F1Z5',
+        city: 'Mysuru',
+      }),
+    });
+    assert.equal(buyerRes.status, 201);
+    const { buyer } = await buyerRes.json();
+
+    const wsBillRes = await fetch(`${baseUrl}/api/admin/invoices`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        billType: 'wholesale',
+        wholesaleBuyerId: buyer._id,
+        partyBusinessName: buyer.businessName,
+        partyGstin: buyer.gstin,
+        customerName: buyer.contactPerson,
+        customerPhone: buyer.phone,
+        items: [
+          {
+            productId: product._id,
+            quantity: 2,
+            price: 18000,
+            details: 'Pure Zari Bridal Lot',
+            hsnCode: '5007',
+            color: 'Burgundy',
+          },
+        ],
+        gstPercent: 5,
+        paymentMethod: 'Credit',
+        paymentStatus: 'Unpaid',
+      }),
+    });
+    assert.equal(wsBillRes.status, 201);
+    const wsData = await wsBillRes.json();
+    assert.equal(wsData.invoice.billType, 'wholesale');
+    assert.equal(wsData.invoice.items[0].details, 'Pure Zari Bridal Lot');
+    assert.ok(wsData.whatsappUrl.includes('Pure%20Zari%20Bridal%20Lot'));
+
+    const analyticsRes = await fetch(`${baseUrl}/api/admin/analytics`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    assert.equal(analyticsRes.status, 200);
+    const analyticsData = await analyticsRes.json();
+    assert.ok(analyticsData.analytics.combinedRevenue > 0);
+    assert.ok(analyticsData.analytics.wholesaleRevenue > 0);
+    assert.equal(analyticsData.dailyTrend.length, 7);
+
+    // 6. Reports endpoint (all_sales & inventory_erp)
+    const repRes = await fetch(`${baseUrl}/api/admin/reports?type=all_sales`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    assert.equal(repRes.status, 200);
+    const repData = await repRes.json();
+    assert.ok(repData.rows.length >= 2);
+    assert.ok(repData.columns.length >= 5);
+    assert.ok(repData.summary.NetRevenueINR > 0);
+  });
 });

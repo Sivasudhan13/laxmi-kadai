@@ -16,6 +16,7 @@ import reviewRoutes from './routes/reviewRoutes.js';
 import newsletterRoutes from './routes/newsletterRoutes.js';
 import settingsRoutes from './routes/settingsRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
+import adminOpsRoutes from './routes/adminOpsRoutes.js';
 import { getS3Object } from './config/cloudinary.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 
@@ -101,6 +102,7 @@ app.use('/api/reviews', reviewRoutes);
 app.use('/api/newsletter', newsletterRoutes);
 app.use('/api/settings', settingsRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/admin', adminOpsRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

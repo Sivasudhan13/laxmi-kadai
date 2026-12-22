@@ -2,6 +2,10 @@ import { useEffect, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   LayoutDashboard,
+  Receipt,
+  Users,
+  Boxes,
+  FileBarChart2,
   ShoppingBag,
   Package,
   MessageSquare,
@@ -17,6 +21,9 @@ import {
   ReviewsView,
   SettingsView,
 } from './pages/DashboardViews';
+import { BillingView } from './pages/BillingView';
+import { CrmView, ErpView } from './pages/CrmErpViews';
+import { ReportsView } from './pages/ReportsView';
 
 const queryClient = new QueryClient();
 
@@ -30,9 +37,17 @@ interface AdminUser {
 function AdminShell() {
   const [user, setUser] = useState<AdminUser | null>(null);
   const [checking, setChecking] = useState(true);
-  const [tab, setTab] = useState<'overview' | 'products' | 'orders' | 'reviews' | 'settings'>(
-    'overview'
-  );
+  const [tab, setTab] = useState<
+    | 'overview'
+    | 'billing'
+    | 'crm'
+    | 'erp'
+    | 'reports'
+    | 'products'
+    | 'orders'
+    | 'reviews'
+    | 'settings'
+  >('overview');
 
   useEffect(() => {
     const token = localStorage.getItem('laxmi_admin_token');
@@ -62,6 +77,10 @@ function AdminShell() {
 
   const navItems = [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+    { id: 'billing', label: 'POS Billing', icon: Receipt },
+    { id: 'crm', label: 'CRM', icon: Users },
+    { id: 'erp', label: 'ERP & Stock', icon: Boxes },
+    { id: 'reports', label: 'Reports', icon: FileBarChart2 },
     { id: 'products', label: 'Products', icon: ShoppingBag },
     { id: 'orders', label: 'Orders', icon: Package },
     { id: 'reviews', label: 'Reviews', icon: MessageSquare },
@@ -113,6 +132,10 @@ function AdminShell() {
 
       <main className="flex-1 p-6 sm:p-10 overflow-y-auto">
         {tab === 'overview' && <OverviewView />}
+        {tab === 'billing' && <BillingView />}
+        {tab === 'crm' && <CrmView />}
+        {tab === 'erp' && <ErpView />}
+        {tab === 'reports' && <ReportsView />}
         {tab === 'products' && <ProductsView />}
         {tab === 'orders' && <OrdersView />}
         {tab === 'reviews' && <ReviewsView />}

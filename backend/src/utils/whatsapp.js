@@ -33,6 +33,47 @@ export function buildOrderWhatsAppUrl(order, ownerWhatsappNumber) {
   return `https://wa.me/${cleaned}?text=${encodeURIComponent(message)}`;
 }
 
+export function buildInvoiceWhatsAppUrl(invoice, storeName = 'LAXMI Silks & Readymades') {
+  const digits = String(invoice.customerPhone || '').replace(/[^0-9]/g, '');
+  const targetPhone = digits.length === 10 ? `91${digits}` : digits;
+
+  const isWholesale = invoice.billType === 'wholesale';
+
+  const lines = [
+    `*${storeName}*${isWholesale ? ' — WHOLESALE INVOICE' : ''}`,
+    `Thank you for your business, *${invoice.partyBusinessName || invoice.customerName}*!`,
+    ...(invoice.partyGstin ? [`GSTIN: ${invoice.partyGstin}`] : []),
+    ``,
+    `Bill No: *${invoice.invoiceNumber}*`,
+    `Date: ${new Date(invoice.createdAt || Date.now()).toLocaleDateString('en-IN')}`,
+    `Payment: ${invoice.paymentMethod} (${invoice.paymentStatus})`,
+    ``,
+    `*Items Purchased:*`,
+    ...(invoice.items || []).map((item, idx) => {
+      const extras = [item.color, item.size, item.hsnCode ? `HSN:${item.hsnCode}` : '', item.details]
+        .filter(Boolean)
+        .join(' • ');
+      return `${idx + 1}. ${item.name}${extras ? ` [${extras}]` : ''} × ${item.quantity} — ₹${Number(item.lineTotal).toLocaleString('en-IN')}`;
+    }),
+    ``,
+    `Subtotal: ₹${Number(invoice.subtotal || 0).toLocaleString('en-IN')}`,
+    ...(invoice.discountAmount > 0
+      ? [`Discount: -₹${Number(invoice.discountAmount).toLocaleString('en-IN')}`]
+      : []),
+    ...(invoice.gstAmount > 0
+      ? [`GST (${invoice.gstPercent}%): ₹${Number(invoice.gstAmount).toLocaleString('en-IN')}`]
+      : []),
+    `*Grand Total: ₹${Number(invoice.totalAmount || 0).toLocaleString('en-IN')}*`,
+    ...(invoice.balanceDue > 0
+      ? [`Balance Due: ₹${Number(invoice.balanceDue).toLocaleString('en-IN')}`]
+      : []),
+    ``,
+    `We look forward to welcoming you again!`,
+  ];
+
+  return `https://wa.me/${targetPhone}?text=${encodeURIComponent(lines.join('\n'))}`;
+}
+
 export async function notifyOwnerWhatsApp(order, ownerWhatsappNumber) {
   const url = buildOrderWhatsAppUrl(order, ownerWhatsappNumber);
   const token = process.env.WHATSAPP_CLOUD_TOKEN;
