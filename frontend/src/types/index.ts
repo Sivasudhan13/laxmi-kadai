@@ -117,6 +117,13 @@ export interface Review {
   createdAt: string;
 }
 
+export interface NavItem {
+  label: string;
+  categorySlug?: string;
+  url: string;
+  showSizeDropdown?: boolean;
+}
+
 export interface StoreSettings {
   storeName: string;
   tagline: string;
@@ -130,6 +137,7 @@ export interface StoreSettings {
   freeShippingThreshold: number;
   standardShippingCharge: number;
   announcementMessages: string[];
+  navItems?: NavItem[];
   razorpayEnabled?: boolean;
   razorpayKeyId?: string;
 }

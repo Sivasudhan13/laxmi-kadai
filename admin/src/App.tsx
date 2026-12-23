@@ -6,6 +6,7 @@ import {
   Users,
   Boxes,
   FileBarChart2,
+  FolderTree,
   ShoppingBag,
   Package,
   MessageSquare,
@@ -16,6 +17,7 @@ import { adminFetch } from './lib/api';
 import { AdminLoginPage } from './pages/AdminLoginPage';
 import {
   OverviewView,
+  CategoriesView,
   ProductsView,
   OrdersView,
   ReviewsView,
@@ -43,6 +45,7 @@ function AdminShell() {
     | 'crm'
     | 'erp'
     | 'reports'
+    | 'categories'
     | 'products'
     | 'orders'
     | 'reviews'
@@ -81,6 +84,7 @@ function AdminShell() {
     { id: 'crm', label: 'CRM', icon: Users },
     { id: 'erp', label: 'ERP & Stock', icon: Boxes },
     { id: 'reports', label: 'Reports', icon: FileBarChart2 },
+    { id: 'categories', label: 'Categories', icon: FolderTree },
     { id: 'products', label: 'Products', icon: ShoppingBag },
     { id: 'orders', label: 'Orders', icon: Package },
     { id: 'reviews', label: 'Reviews', icon: MessageSquare },
@@ -136,6 +140,7 @@ function AdminShell() {
         {tab === 'crm' && <CrmView />}
         {tab === 'erp' && <ErpView />}
         {tab === 'reports' && <ReportsView />}
+        {tab === 'categories' && <CategoriesView />}
         {tab === 'products' && <ProductsView />}
         {tab === 'orders' && <OrdersView />}
         {tab === 'reviews' && <ReviewsView />}

@@ -1,5 +1,15 @@
 import mongoose from 'mongoose';
 
+const navItemSchema = new mongoose.Schema(
+  {
+    label: { type: String, required: true, trim: true },
+    categorySlug: { type: String, default: '', trim: true },
+    url: { type: String, required: true, trim: true },
+    showSizeDropdown: { type: Boolean, default: false },
+  },
+  { _id: false }
+);
+
 const storeSettingsSchema = new mongoose.Schema(
   {
     storeName: { type: String, default: 'LAXMI Silks & Readymades' },
@@ -19,11 +29,22 @@ const storeSettingsSchema = new mongoose.Schema(
     announcementMessages: {
       type: [String],
       default: [
-        'Discover Timeless Indian Elegance',
-        'New Collection Now Available',
-        'Handpicked Styles for Every Occasion',
-        'Complimentary Shipping Above ₹2,999',
-        'Explore the Art of Traditional Fashion',
+        'Welcome to LAXMI Silks & Readymades',
+        'Free Shipping Above ₹2,999',
+        'Pure Silk Sarees & Everyday Ethnic Wear',
+        'Cash on Delivery Available',
+      ],
+    },
+    navItems: {
+      type: [navItemSchema],
+      default: [
+        { label: 'Home', categorySlug: '', url: '/', showSizeDropdown: false },
+        { label: 'New Arrivals', categorySlug: '', url: '/shop?isNewArrival=true', showSizeDropdown: false },
+        { label: 'Best Seller', categorySlug: '', url: '/shop?sort=popularity', showSizeDropdown: false },
+        { label: 'Silk Sarees', categorySlug: 'silk-sarees', url: '/shop?category=silk-sarees', showSizeDropdown: false },
+        { label: 'Two-Piece Set', categorySlug: 'two-piece-set', url: '/shop?category=two-piece-set', showSizeDropdown: true },
+        { label: 'Three-Piece Set', categorySlug: 'three-piece-set', url: '/shop?category=three-piece-set', showSizeDropdown: true },
+        { label: 'Kurtis', categorySlug: 'kurtis', url: '/shop?category=kurtis', showSizeDropdown: true },
       ],
     },
   },

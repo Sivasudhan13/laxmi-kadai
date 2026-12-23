@@ -35,11 +35,11 @@ describe('LAXMI Backend API Integration Tests', () => {
     assert.equal(body.status, 'ok');
   });
 
-  it('GET /api/categories returns 26 active categories', async () => {
+  it('GET /api/categories returns 37 active categories', async () => {
     const res = await fetch(`${baseUrl}/api/categories`);
     assert.equal(res.status, 200);
     const body = await res.json();
-    assert.equal(body.categories.length, 26);
+    assert.equal(body.categories.length, 37);
   });
 
   it('GET /api/products supports search, category, and sorting', async () => {
@@ -166,7 +166,7 @@ describe('LAXMI Backend API Integration Tests', () => {
     });
     assert.equal(statsRes.status, 200);
     const statsData = await statsRes.json();
-    assert.ok(statsData.stats.totalProducts >= 45);
+    assert.ok(statsData.stats.totalProducts >= 60);
   });
 
   it('POS Billing sends WhatsApp to filled customer number, updates CRM, and ERP PO restocks inventory', async () => {

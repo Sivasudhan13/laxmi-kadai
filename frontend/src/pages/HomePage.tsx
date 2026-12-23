@@ -231,9 +231,9 @@ export function HomePage() {
   ]);
 
   // Any other categories that have products (including newly added admin categories!)
-  const dynamicOtherCategories = favouriteCategories.filter(
-    (c) => !explicitSlugs.has(c.slug) && byCategory(c.slug).length > 0
-  );
+  const dynamicOtherCategories = categories
+    .filter((c) => c.isFeatured !== false && !explicitSlugs.has(c.slug) && byCategory(c.slug).length > 0)
+    .sort((a, b) => (a.displayOrder ?? 99) - (b.displayOrder ?? 99));
 
   const newArrivals = newArrivalsData?.products || [];
   const realBestSellers = bestSellersData?.products || [];

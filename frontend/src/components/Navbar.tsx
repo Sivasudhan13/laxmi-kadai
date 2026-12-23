@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useQuery } from '@tanstack/react-query';
 import {
   Menu,
   Search,
@@ -12,28 +13,19 @@ import {
   ChevronDown,
 } from 'lucide-react';
 import { useStore } from '../store/useStore';
+import { apiFetch } from '../lib/api';
+import type { NavItem, StoreSettings } from '../types';
 
 const SIZE_OPTIONS = ['S', 'M', 'L', 'XL', 'XXL'];
 
-const NAV_LINKS = [
-  { label: 'Home', to: '/' },
-  {
-    label: 'New Year Offer',
-    to: '/shop?category=new-year-offer-collections',
-    categorySlug: 'new-year-offer-collections',
-    hasSizes: true,
-  },
-  {
-    label: 'Diwali Collections',
-    to: '/shop?category=diwali-collections',
-    categorySlug: 'diwali-collections',
-    hasSizes: true,
-  },
-  { label: 'New Arrivals', to: '/shop?isNewArrival=true' },
-  { label: 'Best Seller', to: '/shop?sort=popularity' },
-  { label: 'Own Brand', to: '/shop?category=own-brand' },
-  { label: 'Kurti with Pant & Dupatta', to: '/shop?category=kurti-with-pant-dupatta' },
-  { label: 'Silk Sarees', to: '/shop?category=silk-sarees' },
+const FALLBACK_NAV: NavItem[] = [
+  { label: 'Home', url: '/', showSizeDropdown: false },
+  { label: 'New Arrivals', url: '/shop?isNewArrival=true', showSizeDropdown: false },
+  { label: 'Best Seller', url: '/shop?sort=popularity', showSizeDropdown: false },
+  { label: 'Silk Sarees', categorySlug: 'silk-sarees', url: '/shop?category=silk-sarees', showSizeDropdown: false },
+  { label: 'Two-Piece Set', categorySlug: 'two-piece-set', url: '/shop?category=two-piece-set', showSizeDropdown: true },
+  { label: 'Three-Piece Set', categorySlug: 'three-piece-set', url: '/shop?category=three-piece-set', showSizeDropdown: true },
+  { label: 'Kurtis', categorySlug: 'kurtis', url: '/shop?category=kurtis', showSizeDropdown: true },
 ];
 
 export function Navbar() {
@@ -45,6 +37,17 @@ export function Navbar() {
   const { cart, wishlistIds, setCartOpen, setSearchOpen } = useStore();
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
+  const { data: settingsData } = useQuery({
+    queryKey: ['store-settings'],
+    queryFn: () => apiFetch<{ settings: StoreSettings }>('/api/settings'),
+    staleTime: 1000 * 60 * 2,
+  });
+
+  const navItems =
+    settingsData?.settings?.navItems && settingsData.settings.navItems.length > 0
+      ? settingsData.settings.navItems
+      : FALLBACK_NAV;
+
   useEffect(() => {
     setMobileOpen(false);
     setOpenDropdown(null);
@@ -53,42 +56,47 @@ export function Navbar() {
   return (
     <>
       <header className="sticky top-0 z-40 bg-white text-[#111111] border-b border-[#EAEAEA]">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-          {/* Left: Mobile Menu + Brand Logo */}
-          <div className="flex items-center gap-3 shrink-0">
+        <div className="mx-auto flex h-14 sm:h-16 max-w-7xl items-center justify-between px-3 sm:px-6 lg:px-8">
+          {/* Left: Mobile/Tablet Menu + Brand Logo */}
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <button
               onClick={() => setMobileOpen(true)}
               aria-label="Open menu"
-              className="p-2 -ml-2 rounded-full transition-colors hover:bg-[#F6F6F6] lg:hidden"
+              className="p-2 -ml-1 rounded-full transition-colors hover:bg-[#F6F6F6] lg:hidden"
             >
               <Menu className="h-5 w-5" />
             </button>
             <Link to="/" className="flex flex-col leading-none">
-              <span className="text-xl sm:text-2xl font-semibold tracking-[0.2em] text-[#111111]">
+              <span className="text-lg sm:text-2xl font-semibold tracking-[0.2em] text-[#111111]">
                 LAXMI
               </span>
-              <span className="text-[9px] uppercase tracking-[0.24em] text-[#671F32] font-medium mt-0.5">
+              <span className="text-[8px] sm:text-[9px] uppercase tracking-[0.24em] text-[#671F32] font-medium mt-0.5">
                 Silks &amp; Readymades
               </span>
             </Link>
           </div>
 
-          {/* Center: Desktop Nav with Size Dropdowns */}
-          <nav className="hidden lg:flex items-center gap-4 xl:gap-5">
-            {NAV_LINKS.map((item) => {
+          {/* Center: Desktop Nav (Driven by Admin Settings) */}
+          <nav className="hidden lg:flex items-center gap-4 xl:gap-5 flex-wrap justify-center">
+            {navItems.map((item) => {
               const active =
-                item.to === '/'
+                item.url === '/'
                   ? location.pathname === '/'
-                  : location.pathname + location.search === item.to;
+                  : location.pathname + location.search === item.url;
+              const slug =
+                item.categorySlug ||
+                (item.url.includes('category=') ? item.url.split('category=')[1]?.split('&')[0] : '');
+              const hasSizes = Boolean(item.showSizeDropdown && slug);
+
               return (
                 <div
-                  key={item.label}
+                  key={`${item.label}-${item.url}`}
                   className="relative"
-                  onMouseEnter={() => item.hasSizes && setOpenDropdown(item.label)}
-                  onMouseLeave={() => item.hasSizes && setOpenDropdown(null)}
+                  onMouseEnter={() => hasSizes && setOpenDropdown(item.label)}
+                  onMouseLeave={() => hasSizes && setOpenDropdown(null)}
                 >
                   <Link
-                    to={item.to}
+                    to={item.url}
                     className={`inline-flex items-center gap-1 text-[11px] uppercase tracking-[0.1em] font-medium transition-colors py-2 border-b-2 whitespace-nowrap ${
                       active
                         ? 'text-[#671F32] border-[#671F32]'
@@ -96,13 +104,13 @@ export function Navbar() {
                     }`}
                   >
                     <span>{item.label}</span>
-                    {item.hasSizes && <ChevronDown className="h-3 w-3 opacity-65" />}
+                    {hasSizes && <ChevronDown className="h-3 w-3 opacity-65" />}
                   </Link>
 
-                  {item.hasSizes && openDropdown === item.label && (
+                  {hasSizes && openDropdown === item.label && (
                     <div className="absolute left-0 top-full w-48 rounded-xl border border-[#EAEAEA] bg-white p-2 shadow-xl z-50">
                       <Link
-                        to={item.to}
+                        to={item.url}
                         className="block rounded-lg px-3 py-2 text-xs font-semibold text-[#671F32] hover:bg-[#F6F6F6]"
                       >
                         View All {item.label}
@@ -115,7 +123,7 @@ export function Navbar() {
                         {SIZE_OPTIONS.map((sz) => (
                           <Link
                             key={sz}
-                            to={`/shop?category=${item.categorySlug}&size=${sz}`}
+                            to={`/shop?category=${slug}&size=${sz}`}
                             className="rounded-lg border border-[#EAEAEA] py-1.5 text-center text-xs font-medium text-[#111111] hover:border-[#671F32] hover:bg-[#671F32] hover:text-white transition-colors"
                           >
                             {sz}
@@ -130,7 +138,7 @@ export function Navbar() {
           </nav>
 
           {/* Right: Actions */}
-          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          <div className="flex items-center gap-0.5 sm:gap-1.5 shrink-0">
             <button
               onClick={() => setSearchOpen(true)}
               aria-label="Search products"
@@ -180,9 +188,32 @@ export function Navbar() {
             </button>
           </div>
         </div>
+
+        {/* Mobile & Tablet Quick-Scroll Nav Strip */}
+        <div className="lg:hidden border-t border-[#F2F2F2] bg-[#FAFAFA] px-3 py-2 flex items-center gap-2 overflow-x-auto no-scrollbar">
+          {navItems.map((item) => {
+            const active =
+              item.url === '/'
+                ? location.pathname === '/'
+                : location.pathname + location.search === item.url;
+            return (
+              <Link
+                key={`mob-${item.label}-${item.url}`}
+                to={item.url}
+                className={`rounded-full px-3 py-1 text-[11px] font-medium whitespace-nowrap transition-colors ${
+                  active
+                    ? 'bg-[#671F32] text-white'
+                    : 'bg-white border border-[#EAEAEA] text-[#111111]'
+                }`}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
+        </div>
       </header>
 
-      {/* Mobile Navigation Drawer */}
+      {/* Mobile & Tablet Navigation Drawer */}
       <AnimatePresence>
         {mobileOpen && (
           <>
@@ -220,45 +251,53 @@ export function Navbar() {
                 </div>
 
                 <nav className="mt-5 flex flex-col gap-1">
-                  {NAV_LINKS.map((item) => (
-                    <div key={item.label}>
-                      <div className="flex items-center justify-between">
-                        <Link
-                          to={item.to}
-                          className="flex-1 py-2.5 px-2 rounded-lg text-xs uppercase tracking-[0.12em] text-[#111111] hover:text-[#671F32]"
-                        >
-                          {item.label}
-                        </Link>
-                        {item.hasSizes && (
-                          <button
-                            onClick={() =>
-                              setMobileExpanded((m) => (m === item.label ? null : item.label))
-                            }
-                            className="p-2"
+                  {navItems.map((item) => {
+                    const slug =
+                      item.categorySlug ||
+                      (item.url.includes('category=')
+                        ? item.url.split('category=')[1]?.split('&')[0]
+                        : '');
+                    const hasSizes = Boolean(item.showSizeDropdown && slug);
+                    return (
+                      <div key={`drawer-${item.label}-${item.url}`}>
+                        <div className="flex items-center justify-between">
+                          <Link
+                            to={item.url}
+                            className="flex-1 py-2.5 px-2 rounded-lg text-xs uppercase tracking-[0.12em] text-[#111111] hover:text-[#671F32]"
                           >
-                            <ChevronDown
-                              className={`h-4 w-4 transition-transform ${
-                                mobileExpanded === item.label ? 'rotate-180' : ''
-                              }`}
-                            />
-                          </button>
+                            {item.label}
+                          </Link>
+                          {hasSizes && (
+                            <button
+                              onClick={() =>
+                                setMobileExpanded((m) => (m === item.label ? null : item.label))
+                              }
+                              className="p-2"
+                            >
+                              <ChevronDown
+                                className={`h-4 w-4 transition-transform ${
+                                  mobileExpanded === item.label ? 'rotate-180' : ''
+                                }`}
+                              />
+                            </button>
+                          )}
+                        </div>
+                        {hasSizes && mobileExpanded === item.label && (
+                          <div className="flex flex-wrap gap-1.5 px-2 pb-2">
+                            {SIZE_OPTIONS.map((sz) => (
+                              <Link
+                                key={sz}
+                                to={`/shop?category=${slug}&size=${sz}`}
+                                className="rounded-md border border-[#EAEAEA] px-2.5 py-1 text-xs font-medium hover:border-[#671F32]"
+                              >
+                                {sz}
+                              </Link>
+                            ))}
+                          </div>
                         )}
                       </div>
-                      {item.hasSizes && mobileExpanded === item.label && (
-                        <div className="flex flex-wrap gap-1.5 px-2 pb-2">
-                          {SIZE_OPTIONS.map((sz) => (
-                            <Link
-                              key={sz}
-                              to={`/shop?category=${item.categorySlug}&size=${sz}`}
-                              className="rounded-md border border-[#EAEAEA] px-2.5 py-1 text-xs font-medium hover:border-[#671F32]"
-                            >
-                              {sz}
-                            </Link>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  ))}
+                    );
+                  })}
                   <Link
                     to="/shop"
                     className="flex items-center justify-between py-2.5 px-2 rounded-lg text-xs uppercase tracking-[0.12em] text-[#111111] hover:text-[#671F32]"

@@ -714,6 +714,236 @@ export function ProductsView() {
   );
 }
 
+export function CategoriesView() {
+  const qc = useQueryClient();
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [form, setForm] = useState({
+    name: '',
+    description: '',
+    image: '/images/cat-kurtis.jpg',
+    displayOrder: 1,
+    isActive: true,
+    isFeatured: true,
+  });
+
+  const { data } = useQuery({
+    queryKey: ['admin-categories'],
+    queryFn: () =>
+      adminFetch<{
+        categories: Array<
+          Category & { displayOrder?: number; isFeatured?: boolean }
+        >;
+      }>('/api/admin/categories'),
+  });
+
+  const saveMut = useMutation({
+    mutationFn: () =>
+      editingId
+        ? adminFetch(`/api/admin/categories/${editingId}`, {
+            method: 'PUT',
+            body: JSON.stringify(form),
+          })
+        : adminFetch('/api/admin/categories', {
+            method: 'POST',
+            body: JSON.stringify(form),
+          }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['admin-categories'] });
+      setEditingId(null);
+      setForm({
+        name: '',
+        description: '',
+        image: '/images/cat-kurtis.jpg',
+        displayOrder: (data?.categories.length || 0) + 1,
+        isActive: true,
+        isFeatured: true,
+      });
+    },
+  });
+
+  const delMut = useMutation({
+    mutationFn: (id: string) => adminFetch(`/api/admin/categories/${id}`, { method: 'DELETE' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-categories'] }),
+  });
+
+  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    try {
+      const fd = new FormData();
+      fd.append('image', file);
+      const res = await adminFetch<{ url: string }>('/api/admin/upload', {
+        method: 'POST',
+        body: fd,
+      });
+      const apiBase = import.meta.env.VITE_API_URL || '';
+      setForm((f) => ({
+        ...f,
+        image: res.url.startsWith('/uploads') ? `${apiBase}${res.url}` : res.url,
+      }));
+    } finally {
+      setUploading(false);
+      e.target.value = '';
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h2 className="font-serif-editorial text-3xl">Categories &amp; Homepage Headings</h2>
+        <p className="text-xs text-[#24201E]/65">
+          Create or edit any category/section heading. Products added to a category automatically appear on the Homepage under that heading.
+        </p>
+      </div>
+
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          saveMut.mutate();
+        }}
+        className="rounded-2xl border border-[#C5A46D] bg-white p-5 space-y-4"
+      >
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+          <input
+            required
+            placeholder="Category / Homepage Heading Name *"
+            value={form.name}
+            onChange={(e) => setForm({ ...form, name: e.target.value })}
+            className="sm:col-span-2 rounded-xl border border-[#E8E4DE] px-3 py-2 text-sm"
+          />
+          <input
+            type="number"
+            placeholder="Display Order"
+            value={form.displayOrder}
+            onChange={(e) => setForm({ ...form, displayOrder: Number(e.target.value) })}
+            className="rounded-xl border border-[#E8E4DE] px-3 py-2 text-sm"
+          />
+          <div className="flex items-center gap-2">
+            <input
+              required
+              placeholder="Image URL"
+              value={form.image}
+              onChange={(e) => setForm({ ...form, image: e.target.value })}
+              className="flex-1 rounded-xl border border-[#E8E4DE] px-3 py-2 text-sm"
+            />
+            <label className="cursor-pointer rounded-xl border border-[#E8E4DE] px-3 py-2 text-xs hover:bg-[#F1ECE3]">
+              <Upload className="h-3.5 w-3.5 inline mr-1" />
+              {uploading ? '...' : 'Upload'}
+              <input type="file" accept="image/*" onChange={handleUpload} className="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-5 text-sm">
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={form.isActive}
+              onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
+              className="accent-[#671F32]"
+            />
+            Active
+          </label>
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={form.isFeatured}
+              onChange={(e) => setForm({ ...form, isFeatured: e.target.checked })}
+              className="accent-[#671F32]"
+            />
+            Show on Homepage
+          </label>
+          <button
+            type="submit"
+            className="rounded-full bg-[#671F32] px-6 py-2 text-xs uppercase tracking-[0.14em] text-white"
+          >
+            {editingId ? 'Update Category' : 'Create Category / Heading'}
+          </button>
+          {editingId && (
+            <button
+              type="button"
+              onClick={() => {
+                setEditingId(null);
+                setForm({
+                  name: '',
+                  description: '',
+                  image: '/images/cat-kurtis.jpg',
+                  displayOrder: 1,
+                  isActive: true,
+                  isFeatured: true,
+                });
+              }}
+              className="text-xs text-[#24201E]/60 hover:underline"
+            >
+              Cancel Edit
+            </button>
+          )}
+        </div>
+      </form>
+
+      <div className="rounded-2xl border border-[#E8E4DE] bg-white overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-[#E8E4DE] bg-[#FAF8F3] text-xs uppercase text-[#24201E]/60">
+            <tr>
+              <th className="p-3.5">Order</th>
+              <th className="p-3.5">Category / Heading</th>
+              <th className="p-3.5">Homepage</th>
+              <th className="p-3.5">Status</th>
+              <th className="p-3.5 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[#E8E4DE]">
+            {data?.categories.map((c) => (
+              <tr key={c._id}>
+                <td className="p-3.5 text-xs">{c.displayOrder ?? 0}</td>
+                <td className="p-3.5 flex items-center gap-3">
+                  <img
+                    src={c.image}
+                    alt={c.name}
+                    className="h-10 w-10 rounded-full object-cover border border-[#E8E4DE]"
+                  />
+                  <div>
+                    <div className="font-medium">{c.name}</div>
+                    <div className="text-[11px] text-[#24201E]/55">/{c.slug}</div>
+                  </div>
+                </td>
+                <td className="p-3.5 text-xs">{c.isFeatured !== false ? 'Shown' : 'Hidden'}</td>
+                <td className="p-3.5 text-xs">{c.isActive ? 'Active' : 'Inactive'}</td>
+                <td className="p-3.5 text-right space-x-3">
+                  <button
+                    onClick={() => {
+                      setEditingId(c._id);
+                      setForm({
+                        name: c.name,
+                        description: c.description || '',
+                        image: c.image,
+                        displayOrder: c.displayOrder ?? 1,
+                        isActive: c.isActive,
+                        isFeatured: c.isFeatured !== false,
+                      });
+                    }}
+                    className="text-xs text-[#671F32] hover:underline"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    onClick={() => delMut.mutate(c._id)}
+                    className="text-red-600 hover:text-red-800 inline-flex align-middle"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 export function OrdersView() {
   const qc = useQueryClient();
   const { data } = useQuery({
@@ -990,6 +1220,13 @@ export function ReviewsView() {
   );
 }
 
+interface NavItemConfig {
+  label: string;
+  categorySlug?: string;
+  url: string;
+  showSizeDropdown?: boolean;
+}
+
 export function SettingsView() {
   const qc = useQueryClient();
   const { data } = useQuery({
@@ -997,28 +1234,233 @@ export function SettingsView() {
     queryFn: () => adminFetch<{ settings: Record<string, unknown> }>('/api/settings'),
   });
 
+  const { data: catData } = useQuery({
+    queryKey: ['admin-categories'],
+    queryFn: () => adminFetch<{ categories: Category[] }>('/api/admin/categories'),
+  });
+
   const [form, setForm] = useState<Record<string, unknown> | null>(null);
   const current = form || data?.settings || {};
+  const navItems: NavItemConfig[] = Array.isArray(current.navItems)
+    ? (current.navItems as NavItemConfig[])
+    : [];
+
+  const [selectedCatId, setSelectedCatId] = useState('');
+  const [catShowSizes, setCatShowSizes] = useState(true);
+  const [customNav, setCustomNav] = useState({ label: '', url: '' });
 
   const saveMut = useMutation({
-    mutationFn: () =>
+    mutationFn: (payload?: Record<string, unknown>) =>
       adminFetch('/api/admin/settings', {
         method: 'PUT',
-        body: JSON.stringify(current),
+        body: JSON.stringify(payload || current),
       }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['public-settings'] }),
   });
 
+  const updateNavItems = (next: NavItemConfig[]) => {
+    setForm({ ...current, navItems: next });
+  };
+
+  const addCategoryToNav = () => {
+    const cat = catData?.categories.find(
+      (c) => c._id === (selectedCatId || catData?.categories[0]?._id)
+    );
+    if (!cat) return;
+    updateNavItems([
+      ...navItems,
+      {
+        label: cat.name,
+        categorySlug: cat.slug,
+        url: `/shop?category=${cat.slug}`,
+        showSizeDropdown: catShowSizes,
+      },
+    ]);
+  };
+
+  const addCustomToNav = () => {
+    if (!customNav.label.trim() || !customNav.url.trim()) return;
+    updateNavItems([
+      ...navItems,
+      {
+        label: customNav.label.trim(),
+        categorySlug: '',
+        url: customNav.url.trim(),
+        showSizeDropdown: false,
+      },
+    ]);
+    setCustomNav({ label: '', url: '' });
+  };
+
+  const moveNavItem = (index: number, dir: -1 | 1) => {
+    const target = index + dir;
+    if (target < 0 || target >= navItems.length) return;
+    const copy = [...navItems];
+    const [removed] = copy.splice(index, 1);
+    copy.splice(target, 0, removed);
+    updateNavItems(copy);
+  };
+
   return (
-    <div className="max-w-2xl space-y-6">
-      <h2 className="font-serif-editorial text-3xl">Store Settings</h2>
+    <div className="max-w-4xl space-y-8">
+      <div>
+        <h2 className="font-serif-editorial text-3xl">Store &amp; Navbar Settings</h2>
+        <p className="text-xs text-[#24201E]/65">
+          Customize your website&rsquo;s top Navbar links, remove seasonal links, add any category, and configure WhatsApp/shipping.
+        </p>
+      </div>
+
+      {/* Navbar Menu Builder */}
+      <div className="rounded-2xl border border-[#C5A46D] bg-white p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#E8E4DE] pb-3">
+          <div>
+            <h3 className="font-serif-editorial text-2xl text-[#671F32]">
+              Website Navbar Menu Builder
+            </h3>
+            <p className="text-xs text-[#24201E]/60">
+              Remove or add categories to your storefront navigation bar (Desktop, Tablet &amp; Mobile).
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => saveMut.mutate(current)}
+            className="rounded-full bg-[#671F32] px-5 py-2 text-xs uppercase tracking-[0.14em] text-white w-fit"
+          >
+            {saveMut.isPending ? 'Saving...' : 'Save Navbar'}
+          </button>
+        </div>
+
+        {/* Current Navbar Items */}
+        <div className="space-y-2">
+          {navItems.map((item, idx) => (
+            <div
+              key={`${item.label}-${idx}`}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E8E4DE] bg-[#FAF8F3] px-3.5 py-2.5 text-sm"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="text-xs text-[#24201E]/45 font-mono">#{idx + 1}</span>
+                <div>
+                  <div className="font-medium text-[#24201E]">{item.label}</div>
+                  <div className="text-[11px] text-[#24201E]/55">{item.url}</div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                {item.categorySlug && (
+                  <label className="flex items-center gap-1 text-[11px] text-[#24201E]/75 mr-2">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(item.showSizeDropdown)}
+                      onChange={(e) => {
+                        const copy = [...navItems];
+                        copy[idx] = { ...copy[idx], showSizeDropdown: e.target.checked };
+                        updateNavItems(copy);
+                      }}
+                      className="accent-[#671F32]"
+                    />
+                    S–XXL Sizes
+                  </label>
+                )}
+                <button
+                  type="button"
+                  onClick={() => moveNavItem(idx, -1)}
+                  className="rounded-lg border border-[#E8E4DE] bg-white px-2 py-1 text-xs hover:border-[#671F32]"
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  onClick={() => moveNavItem(idx, 1)}
+                  className="rounded-lg border border-[#E8E4DE] bg-white px-2 py-1 text-xs hover:border-[#671F32]"
+                >
+                  ↓
+                </button>
+                <button
+                  type="button"
+                  onClick={() => updateNavItems(navItems.filter((_, i) => i !== idx))}
+                  className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-xs text-red-700 hover:bg-red-100"
+                >
+                  Remove
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Add Category to Navbar */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-[#E8E4DE]">
+          <div className="space-y-2">
+            <label className="block text-xs uppercase tracking-[0.14em] text-[#671F32] font-semibold">
+              Add Category to Navbar
+            </label>
+            <div className="flex gap-2">
+              <select
+                value={selectedCatId || catData?.categories[0]?._id || ''}
+                onChange={(e) => setSelectedCatId(e.target.value)}
+                className="flex-1 rounded-xl border border-[#E8E4DE] bg-white px-3 py-2 text-xs"
+              >
+                {catData?.categories.map((c) => (
+                  <option key={c._id} value={c._id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={addCategoryToNav}
+                className="rounded-xl bg-[#671F32] px-4 py-2 text-xs text-white whitespace-nowrap"
+              >
+                + Add
+              </button>
+            </div>
+            <label className="flex items-center gap-2 text-xs text-[#24201E]/75">
+              <input
+                type="checkbox"
+                checked={catShowSizes}
+                onChange={(e) => setCatShowSizes(e.target.checked)}
+                className="accent-[#671F32]"
+              />
+              Include S, M, L, XL, XXL Size Dropdown
+            </label>
+          </div>
+
+          <div className="space-y-2">
+            <label className="block text-xs uppercase tracking-[0.14em] text-[#671F32] font-semibold">
+              Add Custom Link
+            </label>
+            <div className="flex gap-2">
+              <input
+                placeholder="Label (e.g. Offers)"
+                value={customNav.label}
+                onChange={(e) => setCustomNav({ ...customNav, label: e.target.value })}
+                className="w-1/3 rounded-xl border border-[#E8E4DE] px-3 py-2 text-xs"
+              />
+              <input
+                placeholder="URL (e.g. /shop?isNewArrival=true)"
+                value={customNav.url}
+                onChange={(e) => setCustomNav({ ...customNav, url: e.target.value })}
+                className="flex-1 rounded-xl border border-[#E8E4DE] px-3 py-2 text-xs"
+              />
+              <button
+                type="button"
+                onClick={addCustomToNav}
+                className="rounded-xl border border-[#671F32] px-3 py-2 text-xs text-[#671F32] hover:bg-[#671F32] hover:text-white"
+              >
+                + Add
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          saveMut.mutate();
+          saveMut.mutate(current);
         }}
         className="rounded-2xl border border-[#E8E4DE] bg-white p-6 space-y-4"
       >
+        <h3 className="font-serif-editorial text-2xl">General Store Settings</h3>
         <div>
           <label className="block text-xs uppercase tracking-[0.16em] text-[#24201E]/60 mb-1">
             WhatsApp Concierge Number (with country code)
@@ -1082,7 +1524,7 @@ export function SettingsView() {
         >
           {saveMut.isPending ? 'Saving...' : 'Save Settings'}
         </button>
-        {saveMut.isSuccess && <p className="text-xs text-emerald-700">Settings updated.</p>}
+        {saveMut.isSuccess && <p className="text-xs text-emerald-700">Settings &amp; Navbar updated.</p>}
       </form>
     </div>
   );
