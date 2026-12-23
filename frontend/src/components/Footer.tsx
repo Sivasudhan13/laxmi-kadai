@@ -19,30 +19,27 @@ export function Footer() {
   );
 
   return (
-    <footer className="bg-[#3F1525] text-[#FAF8F3] border-t border-[#C5A46D]/30">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-16 pb-12">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10 lg:gap-12">
-          {/* Brand Column */}
+    <footer className="bg-[#111111] text-white border-t border-[#222222]">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-14 pb-10">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10">
           <div className="space-y-4">
             <div>
-              <div className="font-serif-editorial text-3xl tracking-[0.24em] text-[#C5A46D] font-semibold">
-                LAXMI
-              </div>
-              <div className="text-[10px] uppercase tracking-[0.3em] text-[#FAF8F3]/70 mt-1">
-                Silks & Readymades
+              <div className="text-2xl tracking-[0.22em] text-white font-semibold">LAXMI</div>
+              <div className="text-[10px] uppercase tracking-[0.26em] text-[#C5A46D] mt-0.5">
+                Silks &amp; Readymades
               </div>
             </div>
-            <p className="text-sm text-[#FAF8F3]/75 leading-relaxed">
-              Celebrating the timeless artistry of Indian handloom silks, heirloom Kanjeevarams,
-              and contemporary ethnic couture crafted for life&rsquo;s most cherished moments.
+            <p className="text-sm text-white/70 leading-relaxed">
+              Curated pure silk sarees, handloom weaves, kurtis, and bridal ensembles crafted for
+              every celebration.
             </p>
-            <div className="flex items-center gap-3 pt-2">
+            <div className="flex items-center gap-3 pt-1">
               <a
                 href={s?.instagramUrl || 'https://instagram.com'}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Instagram"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-[#C5A46D]/40 text-[#C5A46D] hover:bg-[#C5A46D] hover:text-[#3F1525] transition-colors"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-white/20 text-white/80 hover:border-[#C5A46D] hover:text-[#C5A46D] transition-colors"
               >
                 <Instagram className="h-4 w-4" />
               </a>
@@ -51,7 +48,7 @@ export function Footer() {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Facebook"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-[#C5A46D]/40 text-[#C5A46D] hover:bg-[#C5A46D] hover:text-[#3F1525] transition-colors"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-white/20 text-white/80 hover:border-[#C5A46D] hover:text-[#C5A46D] transition-colors"
               >
                 <Facebook className="h-4 w-4" />
               </a>
@@ -60,87 +57,84 @@ export function Footer() {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="WhatsApp"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-[#C5A46D]/40 text-[#C5A46D] hover:bg-[#C5A46D] hover:text-[#3F1525] transition-colors"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-white/20 text-white/80 hover:border-[#C5A46D] hover:text-[#C5A46D] transition-colors"
               >
                 <MessageCircle className="h-4 w-4" />
               </a>
             </div>
           </div>
 
-          {/* Shop Links */}
           <div>
-            <h3 className="text-xs uppercase tracking-[0.22em] text-[#C5A46D] font-semibold mb-5">
-              Shop
+            <h3 className="text-xs uppercase tracking-[0.18em] text-[#C5A46D] font-semibold mb-4">
+              Collections
             </h3>
-            <ul className="space-y-3 text-sm text-[#FAF8F3]/80">
+            <ul className="space-y-2.5 text-sm text-white/75">
               <li>
-                <Link to="/shop?category=silk-sarees" className="hover:text-[#C5A46D] transition-colors">
+                <Link to="/shop?category=silk-sarees" className="hover:text-white transition-colors">
                   Silk Sarees
                 </Link>
               </li>
               <li>
-                <Link to="/shop?category=designer-sarees" className="hover:text-[#C5A46D] transition-colors">
+                <Link to="/shop?category=designer-sarees" className="hover:text-white transition-colors">
                   Designer Sarees
                 </Link>
               </li>
               <li>
-                <Link to="/shop?category=wedding-collection" className="hover:text-[#C5A46D] transition-colors">
+                <Link to="/shop?category=kurtis" className="hover:text-white transition-colors">
+                  Kurtis
+                </Link>
+              </li>
+              <li>
+                <Link to="/shop?category=wedding-collection" className="hover:text-white transition-colors">
                   Wedding Collection
                 </Link>
               </li>
               <li>
-                <Link to="/shop?category=readymade-collections" className="hover:text-[#C5A46D] transition-colors">
-                  Readymade Ensembles
-                </Link>
-              </li>
-              <li>
-                <Link to="/shop?isNewArrival=true" className="hover:text-[#C5A46D] transition-colors">
+                <Link to="/shop?isNewArrival=true" className="hover:text-white transition-colors">
                   New Arrivals
                 </Link>
               </li>
             </ul>
           </div>
 
-          {/* Customer Care */}
           <div>
-            <h3 className="text-xs uppercase tracking-[0.22em] text-[#C5A46D] font-semibold mb-5">
+            <h3 className="text-xs uppercase tracking-[0.18em] text-[#C5A46D] font-semibold mb-4">
               Customer Care
             </h3>
-            <ul className="space-y-3 text-sm text-[#FAF8F3]/80">
+            <ul className="space-y-2.5 text-sm text-white/75">
               <li>
-                <Link to="/wishlist" className="hover:text-[#C5A46D] transition-colors">
+                <Link to="/wishlist" className="hover:text-white transition-colors">
                   Saved Wishlist
                 </Link>
               </li>
               <li>
-                <Link to="/track-order" className="hover:text-[#C5A46D] transition-colors">
+                <Link to="/track-order" className="hover:text-white transition-colors">
                   Track Your Order
                 </Link>
               </li>
               <li>
-                <Link to="/policies/shipping" className="hover:text-[#C5A46D] transition-colors">
+                <Link to="/policies/shipping" className="hover:text-white transition-colors">
                   Shipping Policy
                 </Link>
               </li>
               <li>
-                <Link to="/policies/returns" className="hover:text-[#C5A46D] transition-colors">
-                  Return & Refund Policy
+                <Link to="/policies/returns" className="hover:text-white transition-colors">
+                  Return &amp; Refund Policy
                 </Link>
               </li>
               <li>
-                <Link to="/story" className="hover:text-[#C5A46D] transition-colors">
-                  Our Heritage Story
+                <Link to="/contact" className="hover:text-white transition-colors">
+                  Contact Us
                 </Link>
               </li>
             </ul>
           </div>
 
-          {/* Boutique & Contact */}
           <div>
-            <h3 className="text-xs uppercase tracking-[0.22em] text-[#C5A46D] font-semibold mb-5">
-              Flagship Boutique
+            <h3 className="text-xs uppercase tracking-[0.18em] text-[#C5A46D] font-semibold mb-4">
+              Boutique
             </h3>
-            <ul className="space-y-3.5 text-sm text-[#FAF8F3]/80">
+            <ul className="space-y-3 text-sm text-white/75">
               <li className="flex items-start gap-2.5">
                 <MapPin className="h-4 w-4 text-[#C5A46D] shrink-0 mt-1" />
                 <span>
@@ -160,21 +154,14 @@ export function Footer() {
           </div>
         </div>
 
-        {/* Bottom bar */}
-        <div className="mt-14 pt-8 border-t border-[#C5A46D]/20 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#FAF8F3]/60">
+        <div className="mt-12 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-white/55">
           <p>&copy; {new Date().getFullYear()} LAXMI Silks &amp; Readymades. All rights reserved.</p>
           <div className="flex flex-wrap items-center gap-5">
-            <Link to="/policies/privacy" className="hover:text-[#C5A46D] transition-colors">
+            <Link to="/policies/privacy" className="hover:text-white transition-colors">
               Privacy Policy
             </Link>
-            <Link to="/policies/terms" className="hover:text-[#C5A46D] transition-colors">
+            <Link to="/policies/terms" className="hover:text-white transition-colors">
               Terms &amp; Conditions
-            </Link>
-            <Link to="/policies/shipping" className="hover:text-[#C5A46D] transition-colors">
-              Shipping Policy
-            </Link>
-            <Link to="/policies/returns" className="hover:text-[#C5A46D] transition-colors">
-              Return &amp; Refund Policy
             </Link>
           </div>
         </div>

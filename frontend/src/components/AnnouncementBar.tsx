@@ -1,4 +1,3 @@
-import { Sparkles } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from '../lib/api';
 import type { StoreSettings } from '../types';
@@ -13,20 +12,20 @@ export function AnnouncementBar() {
   const messages = data?.settings?.announcementMessages?.length
     ? data.settings.announcementMessages
     : [
-        'Discover Timeless Indian Elegance',
-        'New Collection Now Available',
-        'Handpicked Styles for Every Occasion',
-        'Explore the Art of Traditional Fashion',
+        'Welcome to LAXMI Silks & Readymades',
+        'Free Shipping Above ₹2,999',
+        'New Silk & Festive Arrivals Live',
+        'Cash on Delivery Available',
       ];
 
   const items = [...messages, ...messages];
 
   return (
-    <div className="relative z-50 overflow-hidden bg-[#3F1525] text-[#FAF8F3] py-2 border-b border-[#C5A46D]/25">
-      <div className="animate-marquee flex items-center gap-10 whitespace-nowrap text-[11px] uppercase tracking-[0.22em]">
+    <div className="relative z-50 overflow-hidden bg-[#111111] text-white py-2">
+      <div className="animate-marquee flex items-center gap-8 whitespace-nowrap text-[11px] uppercase tracking-[0.18em] font-medium">
         {items.map((msg, idx) => (
-          <span key={idx} className="inline-flex items-center gap-4">
-            <Sparkles className="h-3 w-3 text-[#C5A46D] shrink-0" />
+          <span key={idx} className="inline-flex items-center gap-6">
+            <span className="text-[#C5A46D]">✦</span>
             <span>{msg}</span>
           </span>
         ))}

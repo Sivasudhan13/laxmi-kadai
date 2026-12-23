@@ -3,6 +3,9 @@ import Category from '../models/Category.js';
 import Collection from '../models/Collection.js';
 import Product from '../models/Product.js';
 import StoreSettings from '../models/StoreSettings.js';
+import { ensureExtendedBoutiqueCatalog } from './extendedCatalog.js';
+
+export { ensureExtendedBoutiqueCatalog };
 
 export async function seedIfEmpty() {
   const existingCategories = await Category.countDocuments();
@@ -436,7 +439,8 @@ export async function seedIfEmpty() {
   ];
 
   await Product.insertMany(products);
-  console.log('Seeded 8 categories, 3 collections, 10 luxury products, and store settings.');
+  await ensureExtendedBoutiqueCatalog();
+  console.log('Seeded categories, collections, luxury products, and store settings.');
 }
 
 // Allow running directly via `npm run seed`
@@ -445,6 +449,7 @@ if (process.argv[1]?.endsWith('seedData.js')) {
     const { connectDB, disconnectDB } = await import('../config/db.js');
     await connectDB();
     await seedIfEmpty();
+    await ensureExtendedBoutiqueCatalog();
     await disconnectDB();
     process.exit(0);
   });

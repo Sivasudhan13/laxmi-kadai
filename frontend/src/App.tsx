@@ -106,7 +106,7 @@ export function App() {
         <ScrollToTop />
         <Preloader />
         <ScrollProgress />
-        <div className="flex min-h-screen flex-col bg-[#FAF8F3] text-[#24201E]">
+        <div className="flex min-h-screen flex-col bg-white text-[#111111]">
           <AnnouncementBar />
           <Navbar />
           <AnimatedRoutes />

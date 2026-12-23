@@ -336,6 +336,9 @@ export function ProductsView() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState('');
+  const [sizeMode, setSizeMode] = useState<'apparel' | 'saree'>('apparel');
+  const [newCatName, setNewCatName] = useState('');
+  const [showNewCat, setShowNewCat] = useState(false);
   const [form, setForm] = useState({
     name: '',
     category: '',
@@ -361,6 +364,17 @@ export function ProductsView() {
 
   const saveMut = useMutation({
     mutationFn: () => {
+      const perSize = Math.max(1, Math.floor(Number(form.stock) / 5));
+      const sizes =
+        sizeMode === 'saree'
+          ? [{ size: 'Free Size (6.2m)', stock: Number(form.stock) }]
+          : [
+              { size: 'S', stock: perSize },
+              { size: 'M', stock: perSize },
+              { size: 'L', stock: perSize },
+              { size: 'XL', stock: perSize },
+              { size: 'XXL', stock: Math.max(1, Number(form.stock) - perSize * 4) },
+            ];
       const payload = {
         name: form.name,
         category: form.category || catData?.categories[0]?._id,
@@ -369,6 +383,7 @@ export function ProductsView() {
         price: Number(form.price),
         originalPrice: Number(form.originalPrice),
         stock: Number(form.stock),
+        sizes,
         images: [{ url: form.imageUrl, alt: form.name }],
         isNewArrival: form.isNewArrival,
         isActive: form.isActive,
@@ -393,6 +408,25 @@ export function ProductsView() {
   const delMut = useMutation({
     mutationFn: (id: string) => adminFetch(`/api/admin/products/${id}`, { method: 'DELETE' }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-products'] }),
+  });
+
+  const addCatMut = useMutation({
+    mutationFn: () =>
+      adminFetch<{ category: Category }>('/api/admin/categories', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: newCatName.trim(),
+          image: form.imageUrl || '/images/cat-kurtis.jpg',
+          isActive: true,
+          isFeatured: true,
+        }),
+      }),
+    onSuccess: (res) => {
+      qc.invalidateQueries({ queryKey: ['admin-categories'] });
+      setForm((f) => ({ ...f, category: res.category._id }));
+      setNewCatName('');
+      setShowNewCat(false);
+    },
   });
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -461,17 +495,45 @@ export function ProductsView() {
               onChange={(e) => setForm({ ...form, name: e.target.value })}
               className="rounded-xl border border-[#E8E4DE] px-4 py-2.5 text-sm"
             />
-            <select
-              value={form.category}
-              onChange={(e) => setForm({ ...form, category: e.target.value })}
-              className="rounded-xl border border-[#E8E4DE] px-4 py-2.5 text-sm"
-            >
-              {catData?.categories.map((c) => (
-                <option key={c._id} value={c._id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+            <div className="space-y-1.5">
+              <div className="flex gap-2">
+                <select
+                  value={form.category}
+                  onChange={(e) => setForm({ ...form, category: e.target.value })}
+                  className="flex-1 rounded-xl border border-[#E8E4DE] px-4 py-2.5 text-sm"
+                >
+                  {catData?.categories.map((c) => (
+                    <option key={c._id} value={c._id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => setShowNewCat((v) => !v)}
+                  className="rounded-xl border border-[#E8E4DE] px-3 py-2 text-xs text-[#671F32] hover:bg-[#F1ECE3] whitespace-nowrap"
+                >
+                  + Category
+                </button>
+              </div>
+              {showNewCat && (
+                <div className="flex gap-2">
+                  <input
+                    placeholder="New Category Name"
+                    value={newCatName}
+                    onChange={(e) => setNewCatName(e.target.value)}
+                    className="flex-1 rounded-xl border border-[#C5A46D] px-3 py-1.5 text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => newCatName.trim() && addCatMut.mutate()}
+                    className="rounded-xl bg-[#671F32] px-3 py-1.5 text-xs text-white"
+                  >
+                    Create
+                  </button>
+                </div>
+              )}
+            </div>
             <input
               type="number"
               required
@@ -527,7 +589,15 @@ export function ProductsView() {
             />
           </div>
 
-          <div className="flex items-center gap-6 text-sm">
+          <div className="flex flex-wrap items-center gap-6 text-sm">
+            <select
+              value={sizeMode}
+              onChange={(e) => setSizeMode(e.target.value as 'apparel' | 'saree')}
+              className="rounded-xl border border-[#E8E4DE] px-3 py-1.5 text-xs bg-white"
+            >
+              <option value="apparel">Sizes: S, M, L, XL, XXL</option>
+              <option value="saree">Size: Free Size (6.2m Saree)</option>
+            </select>
             <label className="flex items-center gap-2">
               <input
                 type="checkbox"
@@ -713,9 +783,27 @@ export function OrdersView() {
 
 export function ReviewsView() {
   const qc = useQueryClient();
+  const [ssName, setSsName] = useState('');
+  const [ssCaption, setSsCaption] = useState('');
+  const [ssUrl, setSsUrl] = useState('');
+  const [ssUploading, setSsUploading] = useState(false);
+
   const { data } = useQuery({
     queryKey: ['admin-reviews'],
     queryFn: () => adminFetch<{ reviews: Review[] }>('/api/admin/reviews'),
+  });
+
+  const { data: ssData } = useQuery({
+    queryKey: ['admin-review-screenshots'],
+    queryFn: () =>
+      adminFetch<{
+        screenshots: Array<{
+          _id: string;
+          imageUrl: string;
+          customerName: string;
+          caption: string;
+        }>;
+      }>('/api/admin/review-screenshots'),
   });
 
   const approveMut = useMutation({
@@ -732,9 +820,127 @@ export function ReviewsView() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-reviews'] }),
   });
 
+  const addSsMut = useMutation({
+    mutationFn: () =>
+      adminFetch('/api/admin/review-screenshots', {
+        method: 'POST',
+        body: JSON.stringify({
+          imageUrl: ssUrl,
+          customerName: ssName || 'Verified Customer',
+          caption: ssCaption,
+        }),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['admin-review-screenshots'] });
+      setSsUrl('');
+      setSsName('');
+      setSsCaption('');
+    },
+  });
+
+  const delSsMut = useMutation({
+    mutationFn: (id: string) =>
+      adminFetch(`/api/admin/review-screenshots/${id}`, { method: 'DELETE' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-review-screenshots'] }),
+  });
+
+  const handleScreenshotUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setSsUploading(true);
+    try {
+      const fd = new FormData();
+      fd.append('image', file);
+      const res = await adminFetch<{ url: string }>('/api/admin/upload', {
+        method: 'POST',
+        body: fd,
+      });
+      const apiBase = import.meta.env.VITE_API_URL || '';
+      setSsUrl(res.url.startsWith('/uploads') ? `${apiBase}${res.url}` : res.url);
+    } finally {
+      setSsUploading(false);
+      e.target.value = '';
+    }
+  };
+
   return (
-    <div className="space-y-6">
-      <h2 className="font-serif-editorial text-3xl">Review Moderation</h2>
+    <div className="space-y-8">
+      <div className="space-y-4">
+        <h2 className="font-serif-editorial text-3xl">Customer Review Screenshots</h2>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            addSsMut.mutate();
+          }}
+          className="rounded-2xl border border-[#E8E4DE] bg-white p-5 grid grid-cols-1 sm:grid-cols-4 gap-3 items-center"
+        >
+          <input
+            placeholder="Customer Name (optional)"
+            value={ssName}
+            onChange={(e) => setSsName(e.target.value)}
+            className="rounded-xl border border-[#E8E4DE] px-3 py-2 text-sm"
+          />
+          <input
+            placeholder="Caption (optional)"
+            value={ssCaption}
+            onChange={(e) => setSsCaption(e.target.value)}
+            className="rounded-xl border border-[#E8E4DE] px-3 py-2 text-sm"
+          />
+          <div className="flex items-center gap-2">
+            <input
+              required
+              placeholder="Screenshot URL *"
+              value={ssUrl}
+              onChange={(e) => setSsUrl(e.target.value)}
+              className="flex-1 rounded-xl border border-[#E8E4DE] px-3 py-2 text-sm"
+            />
+            <label className="cursor-pointer rounded-xl border border-[#E8E4DE] px-3 py-2 text-xs flex items-center gap-1 hover:bg-[#F1ECE3]">
+              <Upload className="h-3.5 w-3.5" />
+              <span>{ssUploading ? '...' : 'Upload'}</span>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleScreenshotUpload}
+                className="hidden"
+              />
+            </label>
+          </div>
+          <button
+            type="submit"
+            disabled={!ssUrl || addSsMut.isPending}
+            className="rounded-full bg-[#671F32] px-5 py-2.5 text-xs uppercase tracking-[0.14em] text-white disabled:opacity-50"
+          >
+            Add Screenshot
+          </button>
+        </form>
+
+        {ssData?.screenshots && ssData.screenshots.length > 0 && (
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-4">
+            {ssData.screenshots.map((sc) => (
+              <div
+                key={sc._id}
+                className="relative rounded-2xl border border-[#E8E4DE] bg-white overflow-hidden"
+              >
+                <img
+                  src={sc.imageUrl}
+                  alt={sc.customerName}
+                  className="aspect-[3/4] w-full object-cover"
+                />
+                <button
+                  onClick={() => delSsMut.mutate(sc._id)}
+                  className="absolute top-2 right-2 rounded-full bg-white/90 p-1.5 text-red-600 shadow"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+                <div className="p-2 text-xs truncate font-medium">{sc.customerName}</div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="space-y-4">
+        <h2 className="font-serif-editorial text-3xl">Written Review Moderation</h2>
       {!data?.reviews?.length ? (
         <div className="rounded-2xl border border-[#E8E4DE] bg-white p-8 text-sm text-[#24201E]/65">
           No customer reviews submitted yet.
@@ -779,6 +985,7 @@ export function ReviewsView() {
           ))}
         </div>
       )}
+      </div>
     </div>
   );
 }

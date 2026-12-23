@@ -1,10 +1,20 @@
 import express from 'express';
 import Review from '../models/Review.js';
+import ReviewScreenshot from '../models/ReviewScreenshot.js';
 import Product from '../models/Product.js';
 import Order from '../models/Order.js';
 import { optionalAuth } from '../middleware/auth.js';
 
 const router = express.Router();
+
+router.get('/screenshots', async (_req, res, next) => {
+  try {
+    const screenshots = await ReviewScreenshot.find({ isActive: true }).sort({ createdAt: -1 });
+    res.json({ screenshots });
+  } catch (err) {
+    next(err);
+  }
+});
 
 router.get('/featured', async (_req, res, next) => {
   try {

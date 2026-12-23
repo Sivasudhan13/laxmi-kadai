@@ -125,7 +125,7 @@ router.get('/', async (req, res, next) => {
     else if (sort === 'discount') sortObj = { discountPercent: -1, createdAt: -1 };
 
     const pageNum = Math.max(1, Number(page) || 1);
-    const limitNum = Math.min(48, Math.max(1, Number(limit) || 12));
+    const limitNum = Math.min(120, Math.max(1, Number(limit) || 12));
     const skip = (pageNum - 1) * limitNum;
 
     const [products, total] = await Promise.all([

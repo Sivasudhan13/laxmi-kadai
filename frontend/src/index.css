@@ -2,25 +2,23 @@
 
 @layer base {
   :root {
-    --bg-primary: #FAF8F3;
-    --bg-secondary: #F1ECE3;
-    --text-primary: #24201E;
-    --burgundy: #671F32;
-    --deep-wine: #3F1525;
-    --champagne-gold: #C5A46D;
-    --soft-grey: #E8E4DE;
-    --white: #FFFFFF;
+    --bg-primary: #FFFFFF;
+    --bg-secondary: #F6F6F6;
+    --text-primary: #111111;
+    --brand-accent: #671F32;
+    --brand-gold: #C5A46D;
+    --border-light: #EAEAEA;
   }
 
   html {
     scroll-behavior: smooth;
-    background-color: #FAF8F3;
-    color: #24201E;
-    font-family: 'Manrope', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: #FFFFFF;
+    color: #111111;
+    font-family: 'Plus Jakarta Sans', 'Funnel Display', -apple-system, BlinkMacSystemFont, sans-serif;
   }
 
   h1, h2, h3, h4, .font-serif-editorial {
-    font-family: 'Cormorant Garamond', 'Playfair Display', Georgia, serif;
+    font-family: 'Funnel Display', 'Plus Jakarta Sans', sans-serif;
   }
 }
 
@@ -36,11 +34,19 @@
 .animate-marquee {
   display: flex;
   width: max-content;
-  animation: marquee 32s linear infinite;
+  animation: marquee 28s linear infinite;
 }
 
 .animate-marquee:hover {
   animation-play-state: paused;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -50,23 +56,4 @@
   html {
     scroll-behavior: auto;
   }
-}
-
-/* Custom scrollbar for editorial polish */
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-
-::-webkit-scrollbar-track {
-  background: #FAF8F3;
-}
-
-::-webkit-scrollbar-thumb {
-  background: #C5A46D;
-  border-radius: 4px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: #671F32;
 }

@@ -5,6 +5,7 @@ import Category from '../models/Category.js';
 import Collection from '../models/Collection.js';
 import Order, { ORDER_STATUSES } from '../models/Order.js';
 import Review from '../models/Review.js';
+import ReviewScreenshot from '../models/ReviewScreenshot.js';
 import User from '../models/User.js';
 import Newsletter from '../models/Newsletter.js';
 import StoreSettings from '../models/StoreSettings.js';
@@ -293,6 +294,43 @@ router.delete('/reviews/:id', async (req, res, next) => {
       });
     }
     res.json({ message: 'Review deleted' });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Review Screenshots (Admin upload)
+router.get('/review-screenshots', async (_req, res, next) => {
+  try {
+    const screenshots = await ReviewScreenshot.find().sort({ createdAt: -1 });
+    res.json({ screenshots });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/review-screenshots', async (req, res, next) => {
+  try {
+    const { imageUrl, customerName, caption } = req.body;
+    if (!imageUrl?.trim()) {
+      return res.status(400).json({ message: 'Screenshot image is required' });
+    }
+    const screenshot = await ReviewScreenshot.create({
+      imageUrl: imageUrl.trim(),
+      customerName: customerName?.trim() || 'Verified Customer',
+      caption: caption?.trim() || '',
+      isActive: true,
+    });
+    res.status(201).json({ screenshot });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.delete('/review-screenshots/:id', async (req, res, next) => {
+  try {
+    await ReviewScreenshot.findByIdAndDelete(req.params.id);
+    res.json({ message: 'Screenshot deleted' });
   } catch (err) {
     next(err);
   }
