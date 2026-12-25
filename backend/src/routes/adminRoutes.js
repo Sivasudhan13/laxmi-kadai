@@ -362,7 +362,17 @@ router.put('/settings', async (req, res, next) => {
   try {
     let settings = await StoreSettings.findOne();
     if (!settings) settings = new StoreSettings();
-    Object.assign(settings, req.body);
+    const payload = { ...req.body };
+    if (Array.isArray(payload.heroSlides)) {
+      payload.heroSlides = payload.heroSlides.map((slide) => {
+        if (!slide?.image) return slide;
+        const localMatch = String(slide.image).match(
+          /^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?(\/(?:api\/media|uploads)\/.*)$/
+        );
+        return localMatch ? { ...slide, image: localMatch[1] } : slide;
+      });
+    }
+    Object.assign(settings, payload);
     await settings.save();
     res.json({ settings });
   } catch (err) {

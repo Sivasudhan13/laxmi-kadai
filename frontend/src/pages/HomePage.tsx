@@ -30,22 +30,22 @@ const CATEGORY_SHAPE_CLASSES: Record<CategoryShape, string> = {
 
 const DEFAULT_HERO_SLIDES: HeroSlide[] = [
   {
-    image: '/images/hero-laxmi-banner.jpg',
+    image: '/images/banner-festive-ethnic.jpg',
     isGraphicBanner: true,
-    tag: 'LAXMI Silks',
-    title: 'Bold Looks. Beautiful You.',
-    subtitle: 'Flat 5 to 20% Off — Designed to Shine!',
+    tag: 'Festive Ethnic Wear',
+    title: 'Festive Ethnic Wear',
+    subtitle: 'We know how to keep you comfortable yet stylish all day long!',
     cta: 'Shop Now',
-    to: '/shop?category=new-year-offer-collections',
+    to: '/shop?category=ethnic-wears',
   },
   {
-    image: '/images/hero-saree.jpg',
-    isGraphicBanner: false,
-    tag: 'New Season 2026',
-    title: 'Pure Silk & Kanjeevaram Edit',
-    subtitle: 'Handwoven mulberry silk sarees with antique gold zari.',
-    cta: 'Shop Silk Sarees',
-    to: '/shop?category=silk-sarees',
+    image: '/images/banner-choose-fabric.jpg',
+    isGraphicBanner: true,
+    tag: 'Choose Your Fabric',
+    title: 'Choose Your Fabric — Five fabrics, one perfect kurti',
+    subtitle: 'Silk, Cotton, Linen, Georgette, Chiffon',
+    cta: 'Shop the Collection',
+    to: '/shop?category=kurtis',
   },
   {
     image: '/images/promo-banner.jpg',
@@ -170,8 +170,22 @@ export function HomePage() {
   const { data: settingsData } = useQuery({
     queryKey: ['store-settings'],
     queryFn: () => apiFetch<{ settings: StoreSettings }>('/api/settings'),
-    staleTime: 1000 * 60 * 2,
+    staleTime: 1000 * 15,
+    refetchOnWindowFocus: true,
   });
+
+  const apiBase = import.meta.env.VITE_API_URL || '';
+  const resolveSlideImage = (url: string) => {
+    if (!url) return '';
+    if (url.startsWith('/uploads') || url.startsWith('/api/media')) {
+      return `${apiBase}${url}`;
+    }
+    if (apiBase) {
+      const localMatch = url.match(/^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?(\/(?:api\/media|uploads)\/.*)$/);
+      if (localMatch) return `${apiBase}${localMatch[1]}`;
+    }
+    return url;
+  };
 
   const heroSlides =
     settingsData?.settings?.heroSlides && settingsData.settings.heroSlides.length > 0
@@ -299,59 +313,68 @@ export function HomePage() {
         image="/images/hero-laxmi-banner.jpg"
       />
 
-      {/* 1. HERO BANNER SLIDER (object-top & aspect-[16/9] so faces are NEVER cropped!) */}
-      <section className="relative w-full aspect-[16/9] sm:aspect-[21/9] max-h-[560px] overflow-hidden bg-[#F8F8F8]">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={slideIdx}
-            initial={{ opacity: 0.45 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0.45 }}
-            transition={{ duration: 0.55 }}
-            className="absolute inset-0"
-          >
-            <img
-              src={activeSlide.image}
-              alt={activeSlide.title}
-              className={`h-full w-full ${
-                activeSlide.isGraphicBanner
-                  ? 'object-contain sm:object-cover object-top'
-                  : 'object-cover object-top'
-              }`}
-            />
-            {!activeSlide.isGraphicBanner && (
-              <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent" />
-            )}
-          </motion.div>
-        </AnimatePresence>
-
+      {/* 1. HERO BANNER SLIDER (Uniform fixed size for every slide; graphic banners use object-contain so nothing crops) */}
+      <section className="relative w-full aspect-[16/9] sm:aspect-[21/9] max-h-[560px] overflow-hidden bg-[#3F1525]">
         {activeSlide.isGraphicBanner ? (
-          <Link
-            to={activeSlide.to}
-            aria-label={activeSlide.title}
-            className="absolute inset-0 z-10 block"
-          />
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={slideIdx}
+              initial={{ opacity: 0.45 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0.45 }}
+              transition={{ duration: 0.55 }}
+              className="absolute inset-0"
+            >
+              <Link to={activeSlide.to} aria-label={activeSlide.title} className="block h-full w-full">
+                <img
+                  src={resolveSlideImage(activeSlide.image)}
+                  alt={activeSlide.title}
+                  className="h-full w-full object-contain mx-auto block"
+                />
+              </Link>
+            </motion.div>
+          </AnimatePresence>
         ) : (
-          <div className="relative z-10 mx-auto flex h-full max-w-7xl items-end pb-8 sm:pb-12 px-4 sm:px-6 lg:px-8">
-            <div className="max-w-xl text-white space-y-2">
-              <span className="inline-block rounded bg-white/15 px-2.5 py-0.5 text-[10px] uppercase tracking-[0.2em] text-[#C5A46D] backdrop-blur-xs">
-                {activeSlide.tag}
-              </span>
-              <h1 className="text-2xl sm:text-4xl font-semibold leading-tight">
-                {activeSlide.title}
-              </h1>
-              <p className="text-xs sm:text-sm text-white/85">{activeSlide.subtitle}</p>
-              <div className="pt-1">
-                <Link
-                  to={activeSlide.to}
-                  className="inline-flex items-center gap-2 rounded-lg bg-white px-5 py-2.5 text-[11px] uppercase tracking-[0.16em] font-semibold text-[#111111] hover:bg-[#671F32] hover:text-white transition-colors"
-                >
-                  <span>{activeSlide.cta}</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
+          <>
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={slideIdx}
+                initial={{ opacity: 0.45 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0.45 }}
+                transition={{ duration: 0.55 }}
+                className="absolute inset-0"
+              >
+                <img
+                  src={resolveSlideImage(activeSlide.image)}
+                  alt={activeSlide.title}
+                  className="h-full w-full object-cover object-top"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent" />
+              </motion.div>
+            </AnimatePresence>
+
+            <div className="relative z-10 mx-auto flex h-full max-w-7xl items-end pb-8 sm:pb-12 px-4 sm:px-6 lg:px-8">
+              <div className="max-w-xl text-white space-y-2">
+                <span className="inline-block rounded bg-white/15 px-2.5 py-0.5 text-[10px] uppercase tracking-[0.2em] text-[#C5A46D] backdrop-blur-xs">
+                  {activeSlide.tag}
+                </span>
+                <h1 className="text-2xl sm:text-4xl font-semibold leading-tight">
+                  {activeSlide.title}
+                </h1>
+                <p className="text-xs sm:text-sm text-white/85">{activeSlide.subtitle}</p>
+                <div className="pt-1">
+                  <Link
+                    to={activeSlide.to}
+                    className="inline-flex items-center gap-2 rounded-lg bg-white px-5 py-2.5 text-[11px] uppercase tracking-[0.16em] font-semibold text-[#111111] hover:bg-[#671F32] hover:text-white transition-colors"
+                  >
+                    <span>{activeSlide.cta}</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
               </div>
             </div>
-          </div>
+          </>
         )}
 
         <button
@@ -369,14 +392,14 @@ export function HomePage() {
           <ChevronRight className="h-4 w-4" />
         </button>
 
-        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex gap-1.5">
+        <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-20 flex gap-1.5 rounded-full bg-black/25 px-2.5 py-1 backdrop-blur-xs">
           {heroSlides.map((_, i) => (
             <button
               key={i}
               onClick={() => setSlideIdx(i)}
               aria-label={`Go to slide ${i + 1}`}
               className={`h-1.5 rounded-full transition-all ${
-                i === slideIdx ? 'w-5 bg-[#671F32]' : 'w-1.5 bg-black/30'
+                i === slideIdx ? 'w-5 bg-[#C5A46D]' : 'w-1.5 bg-white/55'
               }`}
             />
           ))}

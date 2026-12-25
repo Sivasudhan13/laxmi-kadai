@@ -69,6 +69,7 @@ export function StorefrontUiView() {
   const categoryShape = String(current.categoryShape || 'circle');
 
   const [uploadingIdx, setUploadingIdx] = useState<number | null>(null);
+  const [uploadError, setUploadError] = useState('');
   const [selectedCatId, setSelectedCatId] = useState('');
   const [catShowSizes, setCatShowSizes] = useState(true);
   const [customNav, setCustomNav] = useState({ label: '', url: '' });
@@ -76,11 +77,15 @@ export function StorefrontUiView() {
 
   const saveMut = useMutation({
     mutationFn: (payload: Record<string, unknown>) =>
-      adminFetch('/api/admin/settings', {
+      adminFetch<{ settings: Record<string, unknown> }>('/api/admin/settings', {
         method: 'PUT',
         body: JSON.stringify(payload),
       }),
-    onSuccess: (_res, vars) => {
+    onSuccess: (res, vars) => {
+      if (res?.settings) {
+        qc.setQueryData(['public-settings'], { settings: res.settings });
+      }
+      setDraft(null);
       qc.invalidateQueries({ queryKey: ['public-settings'] });
       if (vars._section) {
         setSavedSection(String(vars._section));
@@ -90,13 +95,27 @@ export function StorefrontUiView() {
   });
 
   const updateDraft = (patch: Record<string, unknown>) => {
-    setDraft({ ...current, ...patch });
+    setDraft((prev) => ({ ...(prev || data?.settings || {}), ...patch }));
+  };
+
+  const apiBase = import.meta.env.VITE_API_URL || '';
+  const resolveMediaUrl = (url: string) => {
+    if (!url) return '';
+    if (url.startsWith('/uploads') || url.startsWith('/api/media')) {
+      return `${apiBase}${url}`;
+    }
+    if (apiBase) {
+      const localMatch = url.match(/^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?(\/(?:api\/media|uploads)\/.*)$/);
+      if (localMatch) return `${apiBase}${localMatch[1]}`;
+    }
+    return url;
   };
 
   const handleSlideUpload = async (idx: number, e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploadingIdx(idx);
+    setUploadError('');
     try {
       const fd = new FormData();
       fd.append('image', file);
@@ -104,11 +123,13 @@ export function StorefrontUiView() {
         method: 'POST',
         body: fd,
       });
-      const apiBase = import.meta.env.VITE_API_URL || '';
-      const resolvedUrl = res.url.startsWith('/uploads') ? `${apiBase}${res.url}` : res.url;
+      const resolvedUrl = resolveMediaUrl(res.url);
       const next = [...heroSlides];
       next[idx] = { ...next[idx], image: resolvedUrl };
       updateDraft({ heroSlides: next });
+      saveMut.mutate({ ...current, heroSlides: next, _section: 'hero' });
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : 'Image upload failed');
     } finally {
       setUploadingIdx(null);
       e.target.value = '';
@@ -157,8 +178,8 @@ export function StorefrontUiView() {
                   heroSlides: [
                     ...heroSlides,
                     {
-                      image: '/images/hero-saree.jpg',
-                      isGraphicBanner: false,
+                      image: '/images/banner-festive-ethnic.jpg',
+                      isGraphicBanner: true,
                       tag: 'New Collection',
                       title: 'Timeless Silk Elegance',
                       subtitle: 'Explore our latest curated ethnic wear.',
@@ -185,6 +206,11 @@ export function StorefrontUiView() {
         {savedSection === 'hero' && (
           <p className="text-xs text-emerald-700 font-medium">Hero carousel slides updated!</p>
         )}
+        {(uploadError || saveMut.isError) && (
+          <p className="text-xs text-red-700 font-medium">
+            {uploadError || (saveMut.error instanceof Error ? saveMut.error.message : 'Failed to save settings')}
+          </p>
+        )}
 
         <div className="space-y-4">
           {heroSlides.map((slide, idx) => (
@@ -194,9 +220,11 @@ export function StorefrontUiView() {
             >
               <div className="md:col-span-3 space-y-2">
                 <img
-                  src={slide.image}
+                  src={resolveMediaUrl(slide.image)}
                   alt={slide.title || `Slide ${idx + 1}`}
-                  className="aspect-[16/9] w-full rounded-xl object-cover border border-[#E8E4DE] bg-white"
+                  className={`aspect-[16/9] w-full rounded-xl border border-[#E8E4DE] ${
+                    slide.isGraphicBanner ? 'object-contain bg-[#3F1525]' : 'object-cover bg-white'
+                  }`}
                 />
                 <div className="flex items-center gap-1.5">
                   <button
