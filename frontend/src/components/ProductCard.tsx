@@ -1,9 +1,19 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { Heart, Eye, ShoppingBag, Star } from 'lucide-react';
-import type { Product } from '../types';
+import type { CardShape, Product, StoreSettings } from '../types';
+import { apiFetch } from '../lib/api';
 import { formatINR } from '../lib/format';
 import { useStore } from '../store/useStore';
+
+const CARD_SHAPE_CLASSES: Record<CardShape, string> = {
+  rounded: 'rounded-lg',
+  sharp: 'rounded-none',
+  soft: 'rounded-2xl',
+  arch: 'rounded-t-[40px] rounded-b-lg',
+  pill: 'rounded-[28px]',
+};
 
 interface ProductCardProps {
   product: Product;
@@ -15,6 +25,14 @@ export function ProductCard({ product, isBestSeller = false }: ProductCardProps)
   const [hovered, setHovered] = useState(false);
   const { wishlistIds, toggleWishlist, addToCart, setQuickViewProduct } = useStore();
   const inWishlist = wishlistIds.includes(product._id);
+
+  const { data: settingsData } = useQuery({
+    queryKey: ['store-settings'],
+    queryFn: () => apiFetch<{ settings: StoreSettings }>('/api/settings'),
+    staleTime: 1000 * 60 * 2,
+  });
+  const shapeClass =
+    CARD_SHAPE_CLASSES[settingsData?.settings?.productCardShape || 'rounded'] || 'rounded-lg';
 
   const primaryImg = product.images[0]?.url || '/images/cat-silk-sarees.jpg';
   const secondaryImg = product.images[1]?.url || primaryImg;
@@ -53,7 +71,7 @@ export function ProductCard({ product, isBestSeller = false }: ProductCardProps)
     >
       <Link
         to={`/product/${product.slug}`}
-        className="relative aspect-[4/5] w-full overflow-hidden rounded-lg bg-[#F6F6F6] border border-[#EAEAEA]"
+        className={`relative aspect-[4/5] w-full overflow-hidden ${shapeClass} bg-[#F6F6F6] border border-[#EAEAEA]`}
       >
         <img
           src={primaryImg}

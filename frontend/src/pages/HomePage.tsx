@@ -14,12 +14,21 @@ import {
   MessageCircle,
 } from 'lucide-react';
 import { apiFetch } from '../lib/api';
-import type { Category, Product, Review } from '../types';
+import type { Category, CategoryShape, HeroSlide, Product, Review, StoreSettings } from '../types';
 import { ProductSkeleton } from '../components/animations/MotionPrimitives';
 import { ProductCard } from '../components/ProductCard';
 import { SEO } from '../components/SEO';
 
-const HERO_SLIDES = [
+const CATEGORY_SHAPE_CLASSES: Record<CategoryShape, string> = {
+  circle: 'rounded-full',
+  boutique_arch: 'rounded-t-full rounded-b-lg',
+  rounded: 'rounded-2xl',
+  square: 'rounded-none',
+  arch: 'rounded-t-full rounded-b-lg',
+  pill: 'rounded-[24px]',
+};
+
+const DEFAULT_HERO_SLIDES: HeroSlide[] = [
   {
     image: '/images/hero-laxmi-banner.jpg',
     isGraphicBanner: true,
@@ -158,12 +167,26 @@ export function HomePage() {
     message?: string;
   }>({ type: 'idle' });
 
+  const { data: settingsData } = useQuery({
+    queryKey: ['store-settings'],
+    queryFn: () => apiFetch<{ settings: StoreSettings }>('/api/settings'),
+    staleTime: 1000 * 60 * 2,
+  });
+
+  const heroSlides =
+    settingsData?.settings?.heroSlides && settingsData.settings.heroSlides.length > 0
+      ? settingsData.settings.heroSlides
+      : DEFAULT_HERO_SLIDES;
+
+  const catShapeClass =
+    CATEGORY_SHAPE_CLASSES[settingsData?.settings?.categoryShape || 'circle'] || 'rounded-full';
+
   useEffect(() => {
     const timer = setInterval(() => {
-      setSlideIdx((i) => (i + 1) % HERO_SLIDES.length);
+      setSlideIdx((i) => (i + 1) % heroSlides.length);
     }, 5500);
     return () => clearInterval(timer);
-  }, []);
+  }, [heroSlides.length]);
 
   const { data: catData } = useQuery({
     queryKey: ['categories'],
@@ -247,7 +270,7 @@ export function HomePage() {
 
   const reviews = reviewsData?.reviews || [];
   const screenshots = screenshotsData?.screenshots || [];
-  const activeSlide = HERO_SLIDES[slideIdx];
+  const activeSlide = heroSlides[slideIdx % heroSlides.length] || heroSlides[0];
 
   const handleNewsletterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -332,14 +355,14 @@ export function HomePage() {
         )}
 
         <button
-          onClick={() => setSlideIdx((i) => (i - 1 + HERO_SLIDES.length) % HERO_SLIDES.length)}
+          onClick={() => setSlideIdx((i) => (i - 1 + heroSlides.length) % heroSlides.length)}
           aria-label="Previous slide"
           className="hidden sm:flex absolute left-3 top-1/2 -translate-y-1/2 z-20 h-9 w-9 items-center justify-center rounded-full bg-white/85 text-[#111111] hover:bg-white shadow"
         >
           <ChevronLeft className="h-4 w-4" />
         </button>
         <button
-          onClick={() => setSlideIdx((i) => (i + 1) % HERO_SLIDES.length)}
+          onClick={() => setSlideIdx((i) => (i + 1) % heroSlides.length)}
           aria-label="Next slide"
           className="hidden sm:flex absolute right-3 top-1/2 -translate-y-1/2 z-20 h-9 w-9 items-center justify-center rounded-full bg-white/85 text-[#111111] hover:bg-white shadow"
         >
@@ -347,7 +370,7 @@ export function HomePage() {
         </button>
 
         <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex gap-1.5">
-          {HERO_SLIDES.map((_, i) => (
+          {heroSlides.map((_, i) => (
             <button
               key={i}
               onClick={() => setSlideIdx(i)}
@@ -361,43 +384,81 @@ export function HomePage() {
       </section>
 
       {/* 2. SHOP BY FAVOURITE COLLECTIONS */}
-      <section className="py-6 sm:py-8 bg-white border-b border-[#EAEAEA]">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-base sm:text-xl font-semibold text-[#111111]">
-              Shop by Favourite Collections
-            </h2>
-            <Link
-              to="/shop"
-              className="text-[11px] uppercase tracking-[0.12em] text-[#671F32] font-semibold hover:underline"
-            >
-              View all
-            </Link>
-          </div>
+      {settingsData?.settings?.categoryShape === 'boutique_arch' ? (
+        <section className="py-8 sm:py-10 bg-[#FAF4EE] border-b border-[#EADFD4]">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div className="flex items-center justify-center mb-6">
+              <div className="inline-flex items-center gap-3">
+                <span className="hidden sm:inline-block h-[1px] w-10 bg-[#C5A46D]" />
+                <h2 className="rounded-full bg-[#671F32] px-6 py-1.5 text-sm sm:text-base font-medium text-white shadow-xs">
+                  Our Best Collections
+                </h2>
+                <span className="hidden sm:inline-block h-[1px] w-10 bg-[#C5A46D]" />
+              </div>
+            </div>
 
-          <div className="flex gap-3.5 sm:gap-5 overflow-x-auto no-scrollbar pb-1">
-            {favouriteCategories.map((cat) => (
-              <Link
-                key={cat._id}
-                to={`/shop?category=${cat.slug}`}
-                className="group flex flex-col items-center shrink-0 w-16 sm:w-20 text-center"
-              >
-                <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-full p-[2px] border-2 border-[#671F32]/75 group-hover:border-[#C5A46D] transition-colors overflow-hidden">
-                  <img
-                    src={cat.image}
-                    alt={cat.name}
-                    loading="lazy"
-                    className="h-full w-full rounded-full object-cover object-top transition-transform duration-500 group-hover:scale-108"
-                  />
-                </div>
-                <span className="mt-1.5 text-[10px] sm:text-[11px] font-medium text-[#111111] group-hover:text-[#671F32] line-clamp-2 leading-tight">
-                  {cat.name}
-                </span>
-              </Link>
-            ))}
+            <div className="flex gap-3.5 sm:gap-5 overflow-x-auto no-scrollbar pb-2">
+              {favouriteCategories.map((cat) => (
+                <Link
+                  key={cat._id}
+                  to={`/shop?category=${cat.slug}`}
+                  className="group flex flex-col items-center shrink-0 w-[112px] sm:w-[136px] text-center"
+                >
+                  <div className="w-full rounded-t-[80px] rounded-b-xl border border-[#DFC7B0] bg-white p-1.5 shadow-2xs overflow-hidden">
+                    <img
+                      src={cat.image}
+                      alt={cat.name}
+                      loading="lazy"
+                      className="aspect-[4/5] w-full rounded-t-[74px] rounded-b-lg object-cover object-top transition-transform duration-500 group-hover:scale-105"
+                    />
+                  </div>
+                  <span className="-mt-3.5 z-10 rounded-full bg-[#671F32] px-3 py-1 text-[10px] sm:text-[11px] font-medium text-white shadow group-hover:bg-[#3F1525] transition-colors line-clamp-1 max-w-[95%]">
+                    {cat.name}
+                  </span>
+                </Link>
+              ))}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      ) : (
+        <section className="py-6 sm:py-8 bg-white border-b border-[#EAEAEA]">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-base sm:text-xl font-semibold text-[#111111]">
+                Shop by Favourite Collections
+              </h2>
+              <Link
+                to="/shop"
+                className="text-[11px] uppercase tracking-[0.12em] text-[#671F32] font-semibold hover:underline"
+              >
+                View all
+              </Link>
+            </div>
+
+            <div className="flex gap-3.5 sm:gap-5 overflow-x-auto no-scrollbar pb-1">
+              {favouriteCategories.map((cat) => (
+                <Link
+                  key={cat._id}
+                  to={`/shop?category=${cat.slug}`}
+                  className="group flex flex-col items-center shrink-0 w-16 sm:w-20 text-center"
+                >
+                  <div className={`h-16 w-16 sm:h-20 sm:w-20 ${catShapeClass} p-[2px] border-2 border-[#671F32]/75 group-hover:border-[#C5A46D] transition-colors overflow-hidden`}>
+                    <img
+                      src={cat.image}
+                      alt={cat.name}
+                      loading="lazy"
+                      className={`h-full w-full ${catShapeClass} object-cover object-top transition-transform duration-500 group-hover:scale-108`}
+                    />
+                  </div>
+                  <span className="mt-1.5 text-[10px] sm:text-[11px] font-medium text-[#111111] group-hover:text-[#671F32] line-clamp-2 leading-tight">
+                    {cat.name}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* 3. NEW YEAR OFFER COLLECTIONS */}
       <HorizontalProductRow
@@ -557,6 +618,110 @@ export function HomePage() {
         viewAllTo="/shop?category=feeding-collections"
         products={feedingProducts}
       />
+
+      {/* 12B. HERITAGE ARCH SHOWCASE (Matching Reference Boutique Design) */}
+      <section className="relative overflow-hidden bg-[#531926] text-white">
+        <div
+          className="pointer-events-none absolute inset-0 opacity-15"
+          style={{
+            backgroundImage:
+              'radial-gradient(#C5A46D 1px, transparent 1px), radial-gradient(#C5A46D 1px, #531926 1px)',
+            backgroundSize: '28px 28px',
+            backgroundPosition: '0 0, 14px 14px',
+          }}
+        />
+
+        <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+            {/* Editorial Copy & CTAs */}
+            <div className="lg:col-span-5 text-center lg:text-left space-y-5">
+              <div className="flex flex-wrap items-center justify-center lg:justify-start gap-x-4 gap-y-2 text-[10px] sm:text-xs uppercase tracking-[0.2em] text-[#E6D4A7]">
+                <span>◆ Silk Sarees</span>
+                <span>◆ Designer Wear</span>
+                <span>◆ Bridal Blouses</span>
+              </div>
+
+              <h2 className="text-3xl sm:text-5xl font-semibold leading-tight text-white">
+                Elegance Woven in Tradition
+              </h2>
+              <p className="text-xs sm:text-sm text-white/80 max-w-md mx-auto lg:mx-0 leading-relaxed">
+                Discover heirloom Kanjeevarams, luminous Banarasi silks, and handcrafted bridal
+                ensembles curated for life&rsquo;s grandest celebrations.
+              </p>
+
+              <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3 pt-1">
+                <Link
+                  to="/shop"
+                  className="rounded-sm bg-[#D4B475] px-6 py-3 text-[11px] uppercase tracking-[0.18em] font-semibold text-[#111111] hover:bg-white transition-colors"
+                >
+                  Explore Collection
+                </Link>
+                <Link
+                  to="/shop?category=silk-sarees"
+                  className="rounded-sm border border-[#D4B475]/70 px-6 py-3 text-[11px] uppercase tracking-[0.18em] font-semibold text-[#F5EBD6] hover:bg-[#D4B475] hover:text-[#111111] transition-colors"
+                >
+                  Shop Sarees
+                </Link>
+              </div>
+            </div>
+
+            {/* Temple Arch Frame + Overlapping Inset + Gold Badge */}
+            <div className="lg:col-span-7 flex justify-center">
+              <div className="relative w-full max-w-[360px] sm:max-w-[420px] pb-6 pl-4 sm:pl-8">
+                <div className="relative overflow-hidden rounded-t-full border-2 border-[#C5A46D] bg-[#184737] p-1.5 shadow-2xl">
+                  <div className="overflow-hidden rounded-t-full">
+                    <img
+                      src="/images/cat-silk-sarees.jpg"
+                      alt="LAXMI Heritage Silk Collection"
+                      loading="lazy"
+                      className="aspect-[3/4] w-full object-cover object-top"
+                    />
+                  </div>
+                </div>
+
+                {/* Overlapping Bottom-Left Bridal Inset */}
+                <Link
+                  to="/shop?category=wedding-collection"
+                  className="absolute bottom-0 left-0 z-20 w-28 sm:w-36 overflow-hidden border-2 border-[#C5A46D] bg-[#3F1525] shadow-2xl transition-transform hover:scale-105"
+                >
+                  <img
+                    src="/images/cat-wedding.jpg"
+                    alt="Bridal Trousseau"
+                    loading="lazy"
+                    className="aspect-[3/4] w-full object-cover object-top"
+                  />
+                </Link>
+
+                {/* Gold Silk Collection Pill */}
+                <Link
+                  to="/shop?category=silk-sarees"
+                  className="absolute bottom-14 -right-1 sm:right-2 z-20 bg-[#D4B475] px-4 py-2 text-[10px] sm:text-xs uppercase tracking-[0.2em] font-semibold text-[#111111] shadow-lg hover:bg-white transition-colors"
+                >
+                  Silk Collection
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Emerald Green Bottom Marquee Strip */}
+        <div className="overflow-hidden bg-[#184737] border-t border-[#C5A46D]/40 py-2.5 text-[#E6D4A7]">
+          <div className="animate-marquee flex items-center gap-8 whitespace-nowrap text-[10px] sm:text-[11px] uppercase tracking-[0.22em]">
+            {[
+              '◆ Premium Ethnic Wear',
+              '◆ Personalised Styling',
+              '◆ Authentic Handloom Silk',
+              '◆ Bridal & Festive Couture',
+              '◆ Premium Ethnic Wear',
+              '◆ Personalised Styling',
+              '◆ Authentic Handloom Silk',
+              '◆ Bridal & Festive Couture',
+            ].map((txt, i) => (
+              <span key={i}>{txt}</span>
+            ))}
+          </div>
+        </div>
+      </section>
 
       {/* 13. CUSTOMER REVIEWS (Uploaded Screenshots + Verified Reviews) */}
       <section className="py-10 bg-[#F6F6F6] border-y border-[#EAEAEA]">

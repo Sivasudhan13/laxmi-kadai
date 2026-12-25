@@ -124,6 +124,19 @@ export interface NavItem {
   showSizeDropdown?: boolean;
 }
 
+export interface HeroSlide {
+  image: string;
+  isGraphicBanner?: boolean;
+  tag?: string;
+  title: string;
+  subtitle?: string;
+  cta?: string;
+  to: string;
+}
+
+export type CardShape = 'rounded' | 'sharp' | 'soft' | 'arch' | 'pill';
+export type CategoryShape = 'circle' | 'rounded' | 'square' | 'arch' | 'pill' | 'boutique_arch';
+
 export interface StoreSettings {
   storeName: string;
   tagline: string;
@@ -136,6 +149,9 @@ export interface StoreSettings {
   codEnabled: boolean;
   freeShippingThreshold: number;
   standardShippingCharge: number;
+  productCardShape?: CardShape;
+  categoryShape?: CategoryShape;
+  heroSlides?: HeroSlide[];
   announcementMessages: string[];
   navItems?: NavItem[];
   razorpayEnabled?: boolean;

@@ -150,6 +150,17 @@ export function Footer() {
                 <Mail className="h-4 w-4 text-[#C5A46D] shrink-0" />
                 <span>{s?.supportEmail || 'concierge@laxmisilks.com'}</span>
               </li>
+              <li>
+                <a
+                  href={whatsappLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 text-xs text-[#C5A46D] hover:underline"
+                >
+                  <MessageCircle className="h-4 w-4 shrink-0" />
+                  <span>WhatsApp: +{s?.whatsappNumber || '919876543210'}</span>
+                </a>
+              </li>
             </ul>
           </div>
         </div>

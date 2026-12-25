@@ -10,6 +10,7 @@ import {
   ShoppingBag,
   Package,
   MessageSquare,
+  Palette,
   Settings,
   LogOut,
 } from 'lucide-react';
@@ -26,6 +27,7 @@ import {
 import { BillingView } from './pages/BillingView';
 import { CrmView, ErpView } from './pages/CrmErpViews';
 import { ReportsView } from './pages/ReportsView';
+import { StorefrontUiView } from './pages/StorefrontUiView';
 
 const queryClient = new QueryClient();
 
@@ -49,6 +51,7 @@ function AdminShell() {
     | 'products'
     | 'orders'
     | 'reviews'
+    | 'storefront'
     | 'settings'
   >('overview');
 
@@ -88,6 +91,7 @@ function AdminShell() {
     { id: 'products', label: 'Products', icon: ShoppingBag },
     { id: 'orders', label: 'Orders', icon: Package },
     { id: 'reviews', label: 'Reviews', icon: MessageSquare },
+    { id: 'storefront', label: 'Storefront UI', icon: Palette },
     { id: 'settings', label: 'Settings', icon: Settings },
   ] as const;
 
@@ -144,6 +148,7 @@ function AdminShell() {
         {tab === 'products' && <ProductsView />}
         {tab === 'orders' && <OrdersView />}
         {tab === 'reviews' && <ReviewsView />}
+        {tab === 'storefront' && <StorefrontUiView />}
         {tab === 'settings' && <SettingsView />}
       </main>
     </div>

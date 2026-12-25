@@ -32,6 +32,7 @@ export async function ensureExtendedBoutiqueCatalog() {
     { name: 'Banarasi Silk Sarees', slug: 'banarasi-silk-sarees', image: '/images/promo-banner.jpg', displayOrder: 35 },
     { name: 'Soft Silk Sarees', slug: 'soft-silk-sarees', image: '/images/cat-silk-sarees.jpg', displayOrder: 36 },
     { name: 'Poonam & Daily Sarees', slug: 'poonam-daily-sarees', image: '/images/cat-cotton-sarees.jpg', displayOrder: 37 },
+    { name: 'Ethnic Wears', slug: 'ethnic-wears', image: '/images/cat-readymade.jpg', displayOrder: 38 },
   ];
 
   const catIds = {};
@@ -911,6 +912,35 @@ export async function ensureExtendedBoutiqueCatalog() {
       colors: [{ name: 'Ivory Rose', hex: '#F3DFDD', imageIndex: 0 }],
       sizes: [{ size: 'Free Size (6.2m)', stock: 30 }],
       stock: 30,
+      isActive: true,
+    },
+    {
+      name: 'Royal Embroidered Anarkali Ethnic Set',
+      slug: 'royal-embroidered-anarkali-ethnic-set',
+      sku: 'LXM-EW-901',
+      category: catIds['ethnic-wears'],
+      description: 'Graceful floor-length ethnic wear ensemble with intricate zari embroidery and matching dupatta.',
+      price: 2499,
+      originalPrice: 3199,
+      images: [{ url: '/images/cat-readymade.jpg', alt: 'Royal Embroidered Anarkali Ethnic Set' }],
+      colors: [{ name: 'Burgundy', hex: '#671F32', imageIndex: 0 }],
+      sizes: sizesAll,
+      stock: 35,
+      isActive: true,
+      isNewArrival: true,
+    },
+    {
+      name: 'Festive Silk Blend Kurta Palazzo Ethnic Wear',
+      slug: 'festive-silk-blend-kurta-palazzo-ethnic-wear',
+      sku: 'LXM-EW-902',
+      category: catIds['ethnic-wears'],
+      description: 'Classic Indian ethnic wear set crafted in rich silk-blend fabric for weddings and celebrations.',
+      price: 1899,
+      originalPrice: 2499,
+      images: [{ url: '/images/cat-festive.jpg', alt: 'Festive Silk Blend Kurta Palazzo Ethnic Wear' }],
+      colors: [{ name: 'Champagne Gold', hex: '#C5A46D', imageIndex: 0 }],
+      sizes: sizesAll,
+      stock: 40,
       isActive: true,
     },
   ];

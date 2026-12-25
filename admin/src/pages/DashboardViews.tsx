@@ -1220,13 +1220,6 @@ export function ReviewsView() {
   );
 }
 
-interface NavItemConfig {
-  label: string;
-  categorySlug?: string;
-  url: string;
-  showSizeDropdown?: boolean;
-}
-
 export function SettingsView() {
   const qc = useQueryClient();
   const { data } = useQuery({
@@ -1234,297 +1227,178 @@ export function SettingsView() {
     queryFn: () => adminFetch<{ settings: Record<string, unknown> }>('/api/settings'),
   });
 
-  const { data: catData } = useQuery({
-    queryKey: ['admin-categories'],
-    queryFn: () => adminFetch<{ categories: Category[] }>('/api/admin/categories'),
-  });
-
   const [form, setForm] = useState<Record<string, unknown> | null>(null);
   const current = form || data?.settings || {};
-  const navItems: NavItemConfig[] = Array.isArray(current.navItems)
-    ? (current.navItems as NavItemConfig[])
-    : [];
-
-  const [selectedCatId, setSelectedCatId] = useState('');
-  const [catShowSizes, setCatShowSizes] = useState(true);
-  const [customNav, setCustomNav] = useState({ label: '', url: '' });
 
   const saveMut = useMutation({
-    mutationFn: (payload?: Record<string, unknown>) =>
+    mutationFn: () =>
       adminFetch('/api/admin/settings', {
         method: 'PUT',
-        body: JSON.stringify(payload || current),
+        body: JSON.stringify(current),
       }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['public-settings'] }),
   });
 
-  const updateNavItems = (next: NavItemConfig[]) => {
-    setForm({ ...current, navItems: next });
-  };
-
-  const addCategoryToNav = () => {
-    const cat = catData?.categories.find(
-      (c) => c._id === (selectedCatId || catData?.categories[0]?._id)
-    );
-    if (!cat) return;
-    updateNavItems([
-      ...navItems,
-      {
-        label: cat.name,
-        categorySlug: cat.slug,
-        url: `/shop?category=${cat.slug}`,
-        showSizeDropdown: catShowSizes,
-      },
-    ]);
-  };
-
-  const addCustomToNav = () => {
-    if (!customNav.label.trim() || !customNav.url.trim()) return;
-    updateNavItems([
-      ...navItems,
-      {
-        label: customNav.label.trim(),
-        categorySlug: '',
-        url: customNav.url.trim(),
-        showSizeDropdown: false,
-      },
-    ]);
-    setCustomNav({ label: '', url: '' });
-  };
-
-  const moveNavItem = (index: number, dir: -1 | 1) => {
-    const target = index + dir;
-    if (target < 0 || target >= navItems.length) return;
-    const copy = [...navItems];
-    const [removed] = copy.splice(index, 1);
-    copy.splice(target, 0, removed);
-    updateNavItems(copy);
-  };
-
   return (
-    <div className="max-w-4xl space-y-8">
+    <div className="max-w-3xl space-y-6">
       <div>
-        <h2 className="font-serif-editorial text-3xl">Store &amp; Navbar Settings</h2>
+        <h2 className="font-serif-editorial text-3xl">Store Contact, Social &amp; Footer Settings</h2>
         <p className="text-xs text-[#24201E]/65">
-          Customize your website&rsquo;s top Navbar links, remove seasonal links, add any category, and configure WhatsApp/shipping.
+          All details entered here automatically update your website&rsquo;s Footer, WhatsApp Concierge, and Checkout.
         </p>
-      </div>
-
-      {/* Navbar Menu Builder */}
-      <div className="rounded-2xl border border-[#C5A46D] bg-white p-6 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#E8E4DE] pb-3">
-          <div>
-            <h3 className="font-serif-editorial text-2xl text-[#671F32]">
-              Website Navbar Menu Builder
-            </h3>
-            <p className="text-xs text-[#24201E]/60">
-              Remove or add categories to your storefront navigation bar (Desktop, Tablet &amp; Mobile).
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => saveMut.mutate(current)}
-            className="rounded-full bg-[#671F32] px-5 py-2 text-xs uppercase tracking-[0.14em] text-white w-fit"
-          >
-            {saveMut.isPending ? 'Saving...' : 'Save Navbar'}
-          </button>
-        </div>
-
-        {/* Current Navbar Items */}
-        <div className="space-y-2">
-          {navItems.map((item, idx) => (
-            <div
-              key={`${item.label}-${idx}`}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E8E4DE] bg-[#FAF8F3] px-3.5 py-2.5 text-sm"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <span className="text-xs text-[#24201E]/45 font-mono">#{idx + 1}</span>
-                <div>
-                  <div className="font-medium text-[#24201E]">{item.label}</div>
-                  <div className="text-[11px] text-[#24201E]/55">{item.url}</div>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                {item.categorySlug && (
-                  <label className="flex items-center gap-1 text-[11px] text-[#24201E]/75 mr-2">
-                    <input
-                      type="checkbox"
-                      checked={Boolean(item.showSizeDropdown)}
-                      onChange={(e) => {
-                        const copy = [...navItems];
-                        copy[idx] = { ...copy[idx], showSizeDropdown: e.target.checked };
-                        updateNavItems(copy);
-                      }}
-                      className="accent-[#671F32]"
-                    />
-                    S–XXL Sizes
-                  </label>
-                )}
-                <button
-                  type="button"
-                  onClick={() => moveNavItem(idx, -1)}
-                  className="rounded-lg border border-[#E8E4DE] bg-white px-2 py-1 text-xs hover:border-[#671F32]"
-                >
-                  ↑
-                </button>
-                <button
-                  type="button"
-                  onClick={() => moveNavItem(idx, 1)}
-                  className="rounded-lg border border-[#E8E4DE] bg-white px-2 py-1 text-xs hover:border-[#671F32]"
-                >
-                  ↓
-                </button>
-                <button
-                  type="button"
-                  onClick={() => updateNavItems(navItems.filter((_, i) => i !== idx))}
-                  className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-xs text-red-700 hover:bg-red-100"
-                >
-                  Remove
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* Add Category to Navbar */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-[#E8E4DE]">
-          <div className="space-y-2">
-            <label className="block text-xs uppercase tracking-[0.14em] text-[#671F32] font-semibold">
-              Add Category to Navbar
-            </label>
-            <div className="flex gap-2">
-              <select
-                value={selectedCatId || catData?.categories[0]?._id || ''}
-                onChange={(e) => setSelectedCatId(e.target.value)}
-                className="flex-1 rounded-xl border border-[#E8E4DE] bg-white px-3 py-2 text-xs"
-              >
-                {catData?.categories.map((c) => (
-                  <option key={c._id} value={c._id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                onClick={addCategoryToNav}
-                className="rounded-xl bg-[#671F32] px-4 py-2 text-xs text-white whitespace-nowrap"
-              >
-                + Add
-              </button>
-            </div>
-            <label className="flex items-center gap-2 text-xs text-[#24201E]/75">
-              <input
-                type="checkbox"
-                checked={catShowSizes}
-                onChange={(e) => setCatShowSizes(e.target.checked)}
-                className="accent-[#671F32]"
-              />
-              Include S, M, L, XL, XXL Size Dropdown
-            </label>
-          </div>
-
-          <div className="space-y-2">
-            <label className="block text-xs uppercase tracking-[0.14em] text-[#671F32] font-semibold">
-              Add Custom Link
-            </label>
-            <div className="flex gap-2">
-              <input
-                placeholder="Label (e.g. Offers)"
-                value={customNav.label}
-                onChange={(e) => setCustomNav({ ...customNav, label: e.target.value })}
-                className="w-1/3 rounded-xl border border-[#E8E4DE] px-3 py-2 text-xs"
-              />
-              <input
-                placeholder="URL (e.g. /shop?isNewArrival=true)"
-                value={customNav.url}
-                onChange={(e) => setCustomNav({ ...customNav, url: e.target.value })}
-                className="flex-1 rounded-xl border border-[#E8E4DE] px-3 py-2 text-xs"
-              />
-              <button
-                type="button"
-                onClick={addCustomToNav}
-                className="rounded-xl border border-[#671F32] px-3 py-2 text-xs text-[#671F32] hover:bg-[#671F32] hover:text-white"
-              >
-                + Add
-              </button>
-            </div>
-          </div>
-        </div>
       </div>
 
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          saveMut.mutate(current);
+          saveMut.mutate();
         }}
-        className="rounded-2xl border border-[#E8E4DE] bg-white p-6 space-y-4"
+        className="space-y-6"
       >
-        <h3 className="font-serif-editorial text-2xl">General Store Settings</h3>
-        <div>
-          <label className="block text-xs uppercase tracking-[0.16em] text-[#24201E]/60 mb-1">
-            WhatsApp Concierge Number (with country code)
-          </label>
-          <input
-            value={String(current.whatsappNumber || '')}
-            onChange={(e) => setForm({ ...current, whatsappNumber: e.target.value })}
-            className="w-full rounded-xl border border-[#E8E4DE] px-4 py-2.5 text-sm"
-          />
-        </div>
-        <div>
-          <label className="block text-xs uppercase tracking-[0.16em] text-[#24201E]/60 mb-1">
-            Store Address
-          </label>
-          <input
-            value={String(current.storeAddress || '')}
-            onChange={(e) => setForm({ ...current, storeAddress: e.target.value })}
-            className="w-full rounded-xl border border-[#E8E4DE] px-4 py-2.5 text-sm"
-          />
-        </div>
-        <div className="grid grid-cols-2 gap-4">
+        {/* Section 1: Social Media & WhatsApp */}
+        <div className="rounded-2xl border border-[#E8E4DE] bg-white p-6 space-y-4">
+          <h3 className="font-serif-editorial text-2xl text-[#671F32] border-b border-[#E8E4DE] pb-2">
+            1. WhatsApp, Instagram &amp; Facebook (Shown in Footer)
+          </h3>
           <div>
-            <label className="block text-xs uppercase tracking-[0.16em] text-[#24201E]/60 mb-1">
-              Free Shipping Above (₹)
+            <label className="block text-xs uppercase tracking-[0.14em] text-[#24201E]/65 mb-1">
+              WhatsApp Number (with country code, e.g. 919876543210)
             </label>
             <input
-              type="number"
-              value={Number(current.freeShippingThreshold || 2999)}
-              onChange={(e) =>
-                setForm({ ...current, freeShippingThreshold: Number(e.target.value) })
-              }
+              value={String(current.whatsappNumber || '')}
+              onChange={(e) => setForm({ ...current, whatsappNumber: e.target.value })}
+              placeholder="919876543210"
               className="w-full rounded-xl border border-[#E8E4DE] px-4 py-2.5 text-sm"
             />
           </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs uppercase tracking-[0.14em] text-[#24201E]/65 mb-1">
+                Instagram Profile URL
+              </label>
+              <input
+                type="url"
+                value={String(current.instagramUrl || '')}
+                onChange={(e) => setForm({ ...current, instagramUrl: e.target.value })}
+                placeholder="https://instagram.com/laxmisilks"
+                className="w-full rounded-xl border border-[#E8E4DE] px-4 py-2.5 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs uppercase tracking-[0.14em] text-[#24201E]/65 mb-1">
+                Facebook Page URL
+              </label>
+              <input
+                type="url"
+                value={String(current.facebookUrl || '')}
+                onChange={(e) => setForm({ ...current, facebookUrl: e.target.value })}
+                placeholder="https://facebook.com/laxmisilks"
+                className="w-full rounded-xl border border-[#E8E4DE] px-4 py-2.5 text-sm"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Section 2: Store Address, Contact Phone & Email */}
+        <div className="rounded-2xl border border-[#E8E4DE] bg-white p-6 space-y-4">
+          <h3 className="font-serif-editorial text-2xl text-[#671F32] border-b border-[#E8E4DE] pb-2">
+            2. Store Address, Contact Number &amp; Email (Shown in Footer)
+          </h3>
           <div>
-            <label className="block text-xs uppercase tracking-[0.16em] text-[#24201E]/60 mb-1">
-              Standard Shipping (₹)
+            <label className="block text-xs uppercase tracking-[0.14em] text-[#24201E]/65 mb-1">
+              Store Address
             </label>
-            <input
-              type="number"
-              value={Number(current.standardShippingCharge || 149)}
-              onChange={(e) =>
-                setForm({ ...current, standardShippingCharge: Number(e.target.value) })
-              }
+            <textarea
+              rows={2}
+              value={String(current.storeAddress || '')}
+              onChange={(e) => setForm({ ...current, storeAddress: e.target.value })}
               className="w-full rounded-xl border border-[#E8E4DE] px-4 py-2.5 text-sm"
             />
           </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs uppercase tracking-[0.14em] text-[#24201E]/65 mb-1">
+                Contact Phone Number
+              </label>
+              <input
+                value={String(current.supportPhone || '')}
+                onChange={(e) => setForm({ ...current, supportPhone: e.target.value })}
+                placeholder="+91 98765 43210"
+                className="w-full rounded-xl border border-[#E8E4DE] px-4 py-2.5 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs uppercase tracking-[0.14em] text-[#24201E]/65 mb-1">
+                Support Email
+              </label>
+              <input
+                type="email"
+                value={String(current.supportEmail || '')}
+                onChange={(e) => setForm({ ...current, supportEmail: e.target.value })}
+                placeholder="concierge@laxmisilks.com"
+                className="w-full rounded-xl border border-[#E8E4DE] px-4 py-2.5 text-sm"
+              />
+            </div>
+          </div>
         </div>
-        <label className="flex items-center gap-2.5 text-sm">
-          <input
-            type="checkbox"
-            checked={Boolean(current.codEnabled)}
-            onChange={(e) => setForm({ ...current, codEnabled: e.target.checked })}
-            className="accent-[#671F32]"
-          />
-          Enable Cash on Delivery (COD)
-        </label>
-        <button
-          type="submit"
-          className="rounded-full bg-[#671F32] px-7 py-3 text-xs uppercase tracking-[0.18em] text-white"
-        >
-          {saveMut.isPending ? 'Saving...' : 'Save Settings'}
-        </button>
-        {saveMut.isSuccess && <p className="text-xs text-emerald-700">Settings &amp; Navbar updated.</p>}
+
+        {/* Section 3: Shipping & COD */}
+        <div className="rounded-2xl border border-[#E8E4DE] bg-white p-6 space-y-4">
+          <h3 className="font-serif-editorial text-2xl text-[#671F32] border-b border-[#E8E4DE] pb-2">
+            3. Shipping &amp; Cash on Delivery
+          </h3>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs uppercase tracking-[0.14em] text-[#24201E]/65 mb-1">
+                Free Shipping Above (₹)
+              </label>
+              <input
+                type="number"
+                value={Number(current.freeShippingThreshold || 2999)}
+                onChange={(e) =>
+                  setForm({ ...current, freeShippingThreshold: Number(e.target.value) })
+                }
+                className="w-full rounded-xl border border-[#E8E4DE] px-4 py-2.5 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs uppercase tracking-[0.14em] text-[#24201E]/65 mb-1">
+                Standard Shipping (₹)
+              </label>
+              <input
+                type="number"
+                value={Number(current.standardShippingCharge || 149)}
+                onChange={(e) =>
+                  setForm({ ...current, standardShippingCharge: Number(e.target.value) })
+                }
+                className="w-full rounded-xl border border-[#E8E4DE] px-4 py-2.5 text-sm"
+              />
+            </div>
+          </div>
+          <label className="flex items-center gap-2.5 text-sm">
+            <input
+              type="checkbox"
+              checked={Boolean(current.codEnabled)}
+              onChange={(e) => setForm({ ...current, codEnabled: e.target.checked })}
+              className="accent-[#671F32]"
+            />
+            Enable Cash on Delivery (COD)
+          </label>
+        </div>
+
+        <div className="flex items-center gap-4">
+          <button
+            type="submit"
+            className="rounded-full bg-[#671F32] px-8 py-3 text-xs uppercase tracking-[0.18em] text-white"
+          >
+            {saveMut.isPending ? 'Saving...' : 'Save All Contact & Store Settings'}
+          </button>
+          {saveMut.isSuccess && (
+            <p className="text-xs text-emerald-700 font-medium">
+              Saved! Footer &amp; Store settings updated.
+            </p>
+          )}
+        </div>
       </form>
     </div>
   );

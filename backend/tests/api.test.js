@@ -35,11 +35,11 @@ describe('LAXMI Backend API Integration Tests', () => {
     assert.equal(body.status, 'ok');
   });
 
-  it('GET /api/categories returns 37 active categories', async () => {
+  it('GET /api/categories returns 38 active categories', async () => {
     const res = await fetch(`${baseUrl}/api/categories`);
     assert.equal(res.status, 200);
     const body = await res.json();
-    assert.equal(body.categories.length, 37);
+    assert.equal(body.categories.length, 38);
   });
 
   it('GET /api/products supports search, category, and sorting', async () => {
