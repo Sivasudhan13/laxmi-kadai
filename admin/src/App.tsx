@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   LayoutDashboard,
   Receipt,
@@ -12,7 +12,12 @@ import {
   MessageSquare,
   Palette,
   Settings,
+  Trash2,
   LogOut,
+  Bell,
+  AlertTriangle,
+  CheckCircle2,
+  X,
 } from 'lucide-react';
 import { adminFetch } from './lib/api';
 import { AdminLoginPage } from './pages/AdminLoginPage';
@@ -23,6 +28,7 @@ import {
   OrdersView,
   ReviewsView,
   SettingsView,
+  DeleteDataView,
 } from './pages/DashboardViews';
 import { BillingView } from './pages/BillingView';
 import { CrmView, ErpView } from './pages/CrmErpViews';
@@ -36,6 +42,165 @@ interface AdminUser {
   name: string;
   email: string;
   role: string;
+}
+
+interface AdminAlertItem {
+  _id: string;
+  type: 'order_confirmed' | 'low_stock';
+  title: string;
+  message: string;
+  orderNumber?: string;
+  productName?: string;
+  size?: string;
+  remainingStock?: number | null;
+  isRead: boolean;
+  createdAt: string;
+}
+
+function AdminAlertBar({
+  onNavigate,
+}: {
+  onNavigate: (tab: 'orders' | 'products') => void;
+}) {
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+
+  const { data } = useQuery({
+    queryKey: ['admin-alerts'],
+    queryFn: () =>
+      adminFetch<{ alerts: AdminAlertItem[]; unreadCount: number }>('/api/admin/alerts'),
+    refetchInterval: 10000,
+  });
+
+  const markReadMut = useMutation({
+    mutationFn: (id: string) =>
+      adminFetch(`/api/admin/alerts/${id}/read`, { method: 'PUT' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-alerts'] }),
+  });
+
+  const markAllMut = useMutation({
+    mutationFn: () => adminFetch('/api/admin/alerts/read-all', { method: 'PUT' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-alerts'] }),
+  });
+
+  const alerts = data?.alerts || [];
+  const unreadCount = data?.unreadCount || 0;
+  const latestUnread = alerts.find((a) => !a.isRead);
+
+  return (
+    <div className="mb-6 flex flex-col gap-3">
+      <div className="flex items-center justify-between rounded-2xl border border-[#E8E4DE] bg-white px-5 py-3 shadow-2xs">
+        <div className="flex items-center gap-2.5 text-xs text-[#24201E]/75">
+          <span className="inline-block h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+          <span>LAXMI Silks &amp; Readymades — Tirupur Admin</span>
+        </div>
+
+        <div className="relative">
+          <button
+            onClick={() => setOpen((o) => !o)}
+            className="relative inline-flex items-center gap-2 rounded-full border border-[#E8E4DE] bg-[#FAF8F3] px-4 py-1.5 text-xs font-medium text-[#24201E] hover:border-[#671F32]"
+          >
+            <Bell className="h-4 w-4 text-[#671F32]" />
+            <span>Alerts</span>
+            {unreadCount > 0 && (
+              <span className="rounded-full bg-[#671F32] px-2 py-0.5 text-[10px] font-semibold text-white">
+                {unreadCount}
+              </span>
+            )}
+          </button>
+
+          {open && (
+            <div className="absolute right-0 mt-2 w-96 max-w-[90vw] rounded-2xl border border-[#E8E4DE] bg-white shadow-xl z-50 overflow-hidden">
+              <div className="flex items-center justify-between border-b border-[#E8E4DE] bg-[#FAF8F3] px-4 py-3">
+                <span className="text-xs font-semibold uppercase tracking-[0.14em] text-[#671F32]">
+                  Alerts ({unreadCount} unread)
+                </span>
+                <div className="flex items-center gap-2">
+                  {unreadCount > 0 && (
+                    <button
+                      onClick={() => markAllMut.mutate()}
+                      className="text-[11px] text-[#671F32] hover:underline"
+                    >
+                      Mark all read
+                    </button>
+                  )}
+                  <button onClick={() => setOpen(false)} className="text-[#24201E]/50 hover:text-[#24201E]">
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+              <div className="max-h-80 overflow-y-auto divide-y divide-[#E8E4DE]">
+                {alerts.length === 0 ? (
+                  <div className="p-6 text-center text-xs text-[#24201E]/55">
+                    No alerts yet. Order confirmations and low-stock warnings appear here.
+                  </div>
+                ) : (
+                  alerts.map((a) => (
+                    <div
+                      key={a._id}
+                      onClick={() => {
+                        if (!a.isRead) markReadMut.mutate(a._id);
+                        onNavigate(a.type === 'order_confirmed' ? 'orders' : 'products');
+                        setOpen(false);
+                      }}
+                      className={`p-3.5 cursor-pointer transition-colors hover:bg-[#FAF8F3] ${
+                        !a.isRead ? 'bg-amber-50/60' : 'bg-white'
+                      }`}
+                    >
+                      <div className="flex items-start gap-2.5">
+                        {a.type === 'order_confirmed' ? (
+                          <CheckCircle2 className="h-4 w-4 text-emerald-700 shrink-0 mt-0.5" />
+                        ) : (
+                          <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                        )}
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-xs font-semibold text-[#24201E] truncate">
+                              {a.title}
+                            </p>
+                            {!a.isRead && (
+                              <span className="h-2 w-2 rounded-full bg-[#671F32] shrink-0" />
+                            )}
+                          </div>
+                          <p className="text-[11px] text-[#24201E]/70 mt-0.5">{a.message}</p>
+                        </div>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {latestUnread && (
+        <div
+          className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-xs ${
+            latestUnread.type === 'order_confirmed'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+              : 'border-amber-200 bg-amber-50 text-amber-900'
+          }`}
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            {latestUnread.type === 'order_confirmed' ? (
+              <CheckCircle2 className="h-4 w-4 text-emerald-700 shrink-0" />
+            ) : (
+              <AlertTriangle className="h-4 w-4 text-amber-700 shrink-0" />
+            )}
+            <span className="font-semibold shrink-0">{latestUnread.title}:</span>
+            <span className="truncate">{latestUnread.message}</span>
+          </div>
+          <button
+            onClick={() => markReadMut.mutate(latestUnread._id)}
+            className="shrink-0 rounded-full border border-current/25 px-3 py-0.5 text-[11px] font-medium hover:bg-black/5"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+    </div>
+  );
 }
 
 function AdminShell() {
@@ -53,6 +218,7 @@ function AdminShell() {
     | 'reviews'
     | 'storefront'
     | 'settings'
+    | 'delete-data'
   >('overview');
 
   useEffect(() => {
@@ -93,6 +259,7 @@ function AdminShell() {
     { id: 'reviews', label: 'Reviews', icon: MessageSquare },
     { id: 'storefront', label: 'Storefront UI', icon: Palette },
     { id: 'settings', label: 'Settings', icon: Settings },
+    { id: 'delete-data', label: 'Delete Data', icon: Trash2 },
   ] as const;
 
   return (
@@ -139,6 +306,7 @@ function AdminShell() {
       </aside>
 
       <main className="flex-1 p-6 sm:p-10 overflow-y-auto">
+        <AdminAlertBar onNavigate={(t) => setTab(t)} />
         {tab === 'overview' && <OverviewView />}
         {tab === 'billing' && <BillingView />}
         {tab === 'crm' && <CrmView />}
@@ -150,6 +318,7 @@ function AdminShell() {
         {tab === 'reviews' && <ReviewsView />}
         {tab === 'storefront' && <StorefrontUiView />}
         {tab === 'settings' && <SettingsView />}
+        {tab === 'delete-data' && <DeleteDataView />}
       </main>
     </div>
   );

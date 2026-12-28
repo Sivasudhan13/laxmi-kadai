@@ -13,6 +13,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { adminFetch, formatINR } from '../lib/api';
+import { uploadCompressedImage } from '../lib/imageUpload';
 
 interface Category {
   _id: string;
@@ -34,16 +35,42 @@ interface Product {
   price: number;
   originalPrice: number;
   stock: number;
+  weightKg?: number;
+  colors?: Array<{ name: string; hex: string; imageIndex?: number }>;
+  sizes?: Array<{ size: string; stock: number; colors?: string[] }>;
   isActive: boolean;
   isNewArrival: boolean;
   isFeatured: boolean;
   images: Array<{ url: string; alt?: string }>;
 }
 
+const ALL_APPAREL_SIZES = ['S', 'M', 'L', 'XL', 'XXL', 'XXXL', '4XL', '5XL'] as const;
+
+const PRESET_COLORS: Array<{ name: string; hex: string }> = [
+  { name: 'Maroon', hex: '#671F32' },
+  { name: 'Emerald Green', hex: '#1B4D3E' },
+  { name: 'Royal Gold', hex: '#C5A46D' },
+  { name: 'Navy Blue', hex: '#1E3A5F' },
+  { name: 'Mustard Yellow', hex: '#D4A017' },
+  { name: 'Rose Pink', hex: '#C2185B' },
+  { name: 'Ivory Cream', hex: '#F5F0E6' },
+  { name: 'Jet Black', hex: '#1F1F1F' },
+  { name: 'Peacock Teal', hex: '#006D77' },
+  { name: 'Wine Purple', hex: '#5B2C6F' },
+  { name: 'Peach Coral', hex: '#F4A261' },
+];
+
 interface Order {
   _id: string;
   orderNumber: string;
   customerInfo: { name: string; email: string; phone: string };
+  items?: Array<{
+    name: string;
+    quantity: number;
+    selectedColor?: string;
+    selectedSize?: string;
+    price: number;
+  }>;
   totalAmount: number;
   paymentMethod: string;
   paymentStatus: string;
@@ -335,8 +362,34 @@ export function ProductsView() {
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [uploadStatus, setUploadStatus] = useState('');
   const [uploadError, setUploadError] = useState('');
   const [sizeMode, setSizeMode] = useState<'apparel' | 'saree'>('apparel');
+  const [sizeStocks, setSizeStocks] = useState<Record<string, number>>({
+    S: 5,
+    M: 5,
+    L: 5,
+    XL: 5,
+    XXL: 5,
+    XXXL: 3,
+    '4XL': 2,
+    '5XL': 2,
+  });
+  const [colors, setColors] = useState<Array<{ name: string; hex: string; imageIndex: number }>>([
+    { name: 'Maroon', hex: '#671F32', imageIndex: 0 },
+  ]);
+  const [sizeColors, setSizeColors] = useState<Record<string, string[]>>({
+    S: ['Maroon'],
+    M: ['Maroon'],
+    L: ['Maroon'],
+    XL: ['Maroon'],
+    XXL: ['Maroon'],
+    XXXL: ['Maroon'],
+    '4XL': ['Maroon'],
+    '5XL': ['Maroon'],
+  });
+  const [customColorName, setCustomColorName] = useState('');
+  const [customColorHex, setCustomColorHex] = useState('#671F32');
   const [newCatName, setNewCatName] = useState('');
   const [showNewCat, setShowNewCat] = useState(false);
   const [form, setForm] = useState({
@@ -347,6 +400,7 @@ export function ProductsView() {
     price: 12000,
     originalPrice: 14000,
     stock: 10,
+    weightKg: 0.5,
     imageUrl: '/images/cat-silk-sarees.jpg',
     isNewArrival: true,
     isActive: true,
@@ -362,19 +416,31 @@ export function ProductsView() {
     queryFn: () => adminFetch<{ categories: Category[] }>('/api/admin/categories'),
   });
 
+  const computedTotalStock =
+    sizeMode === 'saree'
+      ? Number(form.stock) || 0
+      : Object.values(sizeStocks).reduce((sum, val) => sum + (Number(val) || 0), 0);
+
   const saveMut = useMutation({
     mutationFn: () => {
-      const perSize = Math.max(1, Math.floor(Number(form.stock) / 5));
       const sizes =
         sizeMode === 'saree'
-          ? [{ size: 'Free Size (6.2m)', stock: Number(form.stock) }]
-          : [
-              { size: 'S', stock: perSize },
-              { size: 'M', stock: perSize },
-              { size: 'L', stock: perSize },
-              { size: 'XL', stock: perSize },
-              { size: 'XXL', stock: Math.max(1, Number(form.stock) - perSize * 4) },
-            ];
+          ? [
+              {
+                size: 'Free Size (6.2m)',
+                stock: Number(form.stock) || 0,
+                colors: sizeColors['Free Size (6.2m)'] || colors.map((c) => c.name),
+              },
+            ]
+          : ALL_APPAREL_SIZES.filter((sz) => sizeStocks[sz] !== undefined).map((sz) => ({
+              size: sz,
+              stock: Math.max(0, Number(sizeStocks[sz]) || 0),
+              colors:
+                sizeColors[sz] && sizeColors[sz].length > 0
+                  ? sizeColors[sz]
+                  : colors.map((c) => c.name),
+            }));
+      const totalStock = sizes.reduce((sum, s) => sum + s.stock, 0);
       const payload = {
         name: form.name,
         category: form.category || catData?.categories[0]?._id,
@@ -382,8 +448,10 @@ export function ProductsView() {
         fabricDetails: form.fabricDetails,
         price: Number(form.price),
         originalPrice: Number(form.originalPrice),
-        stock: Number(form.stock),
+        weightKg: Number(form.weightKg) || 0.5,
+        stock: totalStock,
         sizes,
+        colors,
         images: [{ url: form.imageUrl, alt: form.name }],
         isNewArrival: form.isNewArrival,
         isActive: form.isActive,
@@ -400,6 +468,7 @@ export function ProductsView() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['admin-products'] });
+      qc.invalidateQueries({ queryKey: ['admin-alerts'] });
       setShowForm(false);
       setEditingId(null);
     },
@@ -433,21 +502,18 @@ export function ProductsView() {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploading(true);
+    setUploadStatus('Compressing...');
     setUploadError('');
     try {
-      const fd = new FormData();
-      fd.append('image', file);
-      const res = await adminFetch<{ url: string }>('/api/admin/upload', {
-        method: 'POST',
-        body: fd,
-      });
-      const apiBase = import.meta.env.VITE_API_URL || '';
-      const resolvedUrl = res.url.startsWith('/uploads') ? `${apiBase}${res.url}` : res.url;
+      const resolvedUrl = await uploadCompressedImage(file, (info) =>
+        setUploadStatus(info.statusText)
+      );
       setForm((f) => ({ ...f, imageUrl: resolvedUrl }));
     } catch (err) {
       setUploadError(err instanceof Error ? err.message : 'Image upload failed');
     } finally {
       setUploading(false);
+      setUploadStatus('');
       e.target.value = '';
     }
   };
@@ -459,6 +525,19 @@ export function ProductsView() {
         <button
           onClick={() => {
             setEditingId(null);
+            setSizeMode('apparel');
+            setSizeStocks({ S: 5, M: 5, L: 5, XL: 5, XXL: 5, XXXL: 3, '4XL': 2, '5XL': 2 });
+            setColors([{ name: 'Maroon', hex: '#671F32', imageIndex: 0 }]);
+            setSizeColors({
+              S: ['Maroon'],
+              M: ['Maroon'],
+              L: ['Maroon'],
+              XL: ['Maroon'],
+              XXL: ['Maroon'],
+              XXXL: ['Maroon'],
+              '4XL': ['Maroon'],
+              '5XL': ['Maroon'],
+            });
             setForm({
               name: '',
               category: catData?.categories[0]?._id || '',
@@ -467,6 +546,7 @@ export function ProductsView() {
               price: 12000,
               originalPrice: 14000,
               stock: 10,
+              weightKg: 0.5,
               imageUrl: '/images/cat-silk-sarees.jpg',
               isNewArrival: true,
               isActive: true,
@@ -550,14 +630,21 @@ export function ProductsView() {
               onChange={(e) => setForm({ ...form, originalPrice: Number(e.target.value) })}
               className="rounded-xl border border-[#E8E4DE] px-4 py-2.5 text-sm"
             />
-            <input
-              type="number"
-              required
-              placeholder="Stock"
-              value={form.stock}
-              onChange={(e) => setForm({ ...form, stock: Number(e.target.value) })}
-              className="rounded-xl border border-[#E8E4DE] px-4 py-2.5 text-sm"
-            />
+            <div>
+              <label className="block text-[11px] uppercase tracking-[0.12em] text-[#24201E]/60 mb-1">
+                Weight (KG) — Shipping
+              </label>
+              <input
+                type="number"
+                step="0.05"
+                min="0.05"
+                required
+                placeholder="0.5"
+                value={form.weightKg}
+                onChange={(e) => setForm({ ...form, weightKg: Number(e.target.value) })}
+                className="w-full rounded-xl border border-[#E8E4DE] px-4 py-2.5 text-sm"
+              />
+            </div>
             <div className="space-y-1">
               <div className="flex items-center gap-2">
                 {form.imageUrl && (
@@ -575,7 +662,7 @@ export function ProductsView() {
                 />
                 <label className="cursor-pointer rounded-xl border border-[#E8E4DE] px-3 py-2.5 text-xs flex items-center gap-1 hover:bg-[#F1ECE3]">
                   <Upload className="h-3.5 w-3.5" />
-                  <span>{uploading ? 'Uploading...' : 'Upload'}</span>
+                  <span>{uploading ? uploadStatus || 'Uploading...' : 'Upload'}</span>
                   <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
                 </label>
               </div>
@@ -589,15 +676,256 @@ export function ProductsView() {
             />
           </div>
 
+          {/* Size & Separate Stock Section */}
+          <div className="rounded-xl border border-[#E8E4DE] bg-[#FAF8F3] p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="text-xs font-semibold uppercase tracking-[0.14em] text-[#671F32]">
+                  Sizes &amp; Separate Stock (S to 5XL)
+                </div>
+                <p className="text-[11px] text-[#24201E]/60">
+                  Total Calculated Stock: <span className="font-semibold text-[#24201E]">{computedTotalStock}</span> units
+                </p>
+              </div>
+              <select
+                value={sizeMode}
+                onChange={(e) => setSizeMode(e.target.value as 'apparel' | 'saree')}
+                className="rounded-xl border border-[#E8E4DE] px-3 py-1.5 text-xs bg-white"
+              >
+                <option value="apparel">Apparel Sizes (S, M, L, XL, XXL, XXXL, 4XL, 5XL)</option>
+                <option value="saree">Saree (Free Size 6.2m)</option>
+              </select>
+            </div>
+
+            {sizeMode === 'saree' ? (
+              <div className="space-y-2.5">
+                <div className="flex items-center gap-3">
+                  <label className="text-xs font-medium text-[#24201E]">Free Size (6.2m) Stock:</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={form.stock}
+                    onChange={(e) => setForm({ ...form, stock: Number(e.target.value) })}
+                    className="w-28 rounded-xl border border-[#E8E4DE] bg-white px-3 py-1.5 text-sm"
+                  />
+                </div>
+                {colors.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] text-[#24201E]/65 mr-1">Colours for Saree:</span>
+                    {colors.map((c) => {
+                      const picked = (sizeColors['Free Size (6.2m)'] || []).includes(c.name);
+                      return (
+                        <button
+                          key={c.name}
+                          type="button"
+                          onClick={() =>
+                            setSizeColors((prev) => {
+                              const cur = prev['Free Size (6.2m)'] || [];
+                              return {
+                                ...prev,
+                                'Free Size (6.2m)': cur.includes(c.name)
+                                  ? cur.filter((x) => x !== c.name)
+                                  : [...cur, c.name],
+                              };
+                            })
+                          }
+                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] ${
+                            picked
+                              ? 'border-[#671F32] bg-[#671F32] text-white'
+                              : 'border-[#E8E4DE] bg-white text-[#24201E]/75'
+                          }`}
+                        >
+                          <span
+                            style={{ backgroundColor: c.hex }}
+                            className="h-2.5 w-2.5 rounded-full border border-black/15"
+                          />
+                          <span>{c.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                {ALL_APPAREL_SIZES.map((sz) => {
+                  const enabled = sizeStocks[sz] !== undefined;
+                  const pickedColors = sizeColors[sz] || [];
+                  return (
+                    <div
+                      key={sz}
+                      className={`rounded-xl border p-2.5 transition-colors ${
+                        enabled ? 'border-[#671F32] bg-white' : 'border-[#E8E4DE] bg-white/50 opacity-60'
+                      }`}
+                    >
+                      <label className="flex items-center justify-between text-xs font-semibold cursor-pointer">
+                        <span>{sz}</span>
+                        <input
+                          type="checkbox"
+                          checked={enabled}
+                          onChange={(e) => {
+                            setSizeStocks((prev) => {
+                              const next = { ...prev };
+                              if (e.target.checked) next[sz] = 5;
+                              else delete next[sz];
+                              return next;
+                            });
+                            if (e.target.checked && (!sizeColors[sz] || sizeColors[sz].length === 0)) {
+                              setSizeColors((prev) => ({
+                                ...prev,
+                                [sz]: colors.map((c) => c.name),
+                              }));
+                            }
+                          }}
+                          className="accent-[#671F32]"
+                        />
+                      </label>
+                      {enabled && (
+                        <>
+                          <input
+                            type="number"
+                            min={0}
+                            value={sizeStocks[sz]}
+                            onChange={(e) =>
+                              setSizeStocks((prev) => ({
+                                ...prev,
+                                [sz]: Math.max(0, Number(e.target.value) || 0),
+                              }))
+                            }
+                            placeholder="Qty"
+                            className="mt-1.5 w-full rounded-lg border border-[#E8E4DE] px-2 py-1 text-xs"
+                          />
+                          {colors.length > 0 && (
+                            <div className="mt-2 flex flex-wrap gap-1">
+                              {colors.map((c) => {
+                                const isPicked = pickedColors.includes(c.name);
+                                return (
+                                  <button
+                                    key={c.name}
+                                    type="button"
+                                    title={`Toggle ${c.name} for ${sz}`}
+                                    onClick={() =>
+                                      setSizeColors((prev) => {
+                                        const cur = prev[sz] || [];
+                                        return {
+                                          ...prev,
+                                          [sz]: cur.includes(c.name)
+                                            ? cur.filter((x) => x !== c.name)
+                                            : [...cur, c.name],
+                                        };
+                                      })
+                                    }
+                                    className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] ${
+                                      isPicked
+                                        ? 'border-[#671F32] bg-[#671F32] text-white'
+                                        : 'border-[#E8E4DE] bg-[#FAF8F3] text-[#24201E]/65'
+                                    }`}
+                                  >
+                                    <span
+                                      style={{ backgroundColor: c.hex }}
+                                      className="h-2 w-2 rounded-full border border-black/15"
+                                    />
+                                    <span className="truncate max-w-[60px]">{c.name}</span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Color Options Section */}
+          <div className="rounded-xl border border-[#E8E4DE] bg-[#FAF8F3] p-4 space-y-3">
+            <div className="text-xs font-semibold uppercase tracking-[0.14em] text-[#671F32]">
+              Available Colours (Shown to Customers &amp; Used in Filters)
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {colors.map((c, idx) => (
+                <span
+                  key={`${c.name}-${idx}`}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#E8E4DE] bg-white px-3 py-1 text-xs"
+                >
+                  <span
+                    style={{ backgroundColor: c.hex }}
+                    className="h-3.5 w-3.5 rounded-full border border-black/15"
+                  />
+                  <span>{c.name}</span>
+                  <button
+                    type="button"
+                    onClick={() => setColors((prev) => prev.filter((_, i) => i !== idx))}
+                    className="ml-1 text-[#24201E]/50 hover:text-red-600"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </span>
+              ))}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {PRESET_COLORS.map((pc) => {
+                const already = colors.some(
+                  (c) => c.name.toLowerCase() === pc.name.toLowerCase()
+                );
+                return (
+                  <button
+                    key={pc.name}
+                    type="button"
+                    onClick={() => {
+                      if (!already) {
+                        setColors((prev) => [...prev, { ...pc, imageIndex: 0 }]);
+                      }
+                    }}
+                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] ${
+                      already
+                        ? 'border-[#671F32] bg-[#671F32]/10 text-[#671F32]'
+                        : 'border-[#E8E4DE] bg-white hover:border-[#671F32]'
+                    }`}
+                  >
+                    <span
+                      style={{ backgroundColor: pc.hex }}
+                      className="h-2.5 w-2.5 rounded-full border border-black/15"
+                    />
+                    <span>+ {pc.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <input
+                type="color"
+                value={customColorHex}
+                onChange={(e) => setCustomColorHex(e.target.value)}
+                className="h-8 w-10 rounded border border-[#E8E4DE] bg-white cursor-pointer"
+              />
+              <input
+                placeholder="Custom Colour Name (e.g. Bottle Green)"
+                value={customColorName}
+                onChange={(e) => setCustomColorName(e.target.value)}
+                className="flex-1 min-w-[180px] rounded-xl border border-[#E8E4DE] bg-white px-3 py-1.5 text-xs"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  if (!customColorName.trim()) return;
+                  setColors((prev) => [
+                    ...prev,
+                    { name: customColorName.trim(), hex: customColorHex, imageIndex: 0 },
+                  ]);
+                  setCustomColorName('');
+                }}
+                className="rounded-xl bg-[#671F32] px-3.5 py-1.5 text-xs text-white"
+              >
+                Add Colour
+              </button>
+            </div>
+          </div>
+
           <div className="flex flex-wrap items-center gap-6 text-sm">
-            <select
-              value={sizeMode}
-              onChange={(e) => setSizeMode(e.target.value as 'apparel' | 'saree')}
-              className="rounded-xl border border-[#E8E4DE] px-3 py-1.5 text-xs bg-white"
-            >
-              <option value="apparel">Sizes: S, M, L, XL, XXL</option>
-              <option value="saree">Size: Free Size (6.2m Saree)</option>
-            </select>
             <label className="flex items-center gap-2">
               <input
                 type="checkbox"
@@ -666,7 +994,39 @@ export function ProductsView() {
                   {typeof p.category === 'object' ? p.category?.name : ''}
                 </td>
                 <td className="p-4 font-semibold">{formatINR(p.price)}</td>
-                <td className="p-4">{p.stock}</td>
+                <td className="p-4">
+                  <div className="font-semibold">{p.stock}</div>
+                  {p.sizes && p.sizes.length > 0 && (
+                    <div className="mt-1 flex flex-wrap gap-1 max-w-[220px]">
+                      {p.sizes.map((s) => (
+                        <span
+                          key={s.size}
+                          className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                            s.stock === 0
+                              ? 'bg-red-100 text-red-700'
+                              : s.stock <= 5
+                              ? 'bg-amber-100 text-amber-800'
+                              : 'bg-[#FAF8F3] text-[#24201E]/75'
+                          }`}
+                        >
+                          {s.size}: {s.stock}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {p.colors && p.colors.length > 0 && (
+                    <div className="mt-1.5 flex items-center gap-1">
+                      {p.colors.map((c) => (
+                        <span
+                          key={c.name}
+                          title={c.name}
+                          style={{ backgroundColor: c.hex }}
+                          className="h-3 w-3 rounded-full border border-black/20"
+                        />
+                      ))}
+                    </div>
+                  )}
+                </td>
                 <td className="p-4">
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-[11px] ${
@@ -680,6 +1040,36 @@ export function ProductsView() {
                   <button
                     onClick={() => {
                       setEditingId(p._id);
+                      const isSaree = p.sizes?.some((s) => s.size.toLowerCase().includes('free'));
+                      setSizeMode(isSaree ? 'saree' : 'apparel');
+                      if (!isSaree && p.sizes && p.sizes.length > 0) {
+                        const mapped: Record<string, number> = {};
+                        const mappedColors: Record<string, string[]> = {};
+                        p.sizes.forEach((s) => {
+                          mapped[s.size] = s.stock;
+                          mappedColors[s.size] =
+                            s.colors && s.colors.length > 0
+                              ? s.colors
+                              : (p.colors || []).map((c) => c.name);
+                        });
+                        setSizeStocks(mapped);
+                        setSizeColors(mappedColors);
+                      } else if (!isSaree) {
+                        setSizeStocks({ S: 5, M: 5, L: 5, XL: 5, XXL: 5, XXXL: 3, '4XL': 2, '5XL': 2 });
+                        setSizeColors({});
+                      } else if (isSaree && p.sizes?.[0]) {
+                        setSizeColors({
+                          'Free Size (6.2m)':
+                            p.sizes[0].colors && p.sizes[0].colors.length > 0
+                              ? p.sizes[0].colors
+                              : (p.colors || []).map((c) => c.name),
+                        });
+                      }
+                      setColors(
+                        p.colors && p.colors.length > 0
+                          ? p.colors.map((c) => ({ ...c, imageIndex: c.imageIndex ?? 0 }))
+                          : []
+                      );
                       setForm({
                         name: p.name,
                         category: typeof p.category === 'object' ? p.category._id : p.category,
@@ -688,6 +1078,7 @@ export function ProductsView() {
                         price: p.price,
                         originalPrice: p.originalPrice,
                         stock: p.stock,
+                        weightKg: p.weightKg || 0.5,
                         imageUrl: p.images[0]?.url || '',
                         isNewArrival: p.isNewArrival,
                         isActive: p.isActive,
@@ -718,6 +1109,7 @@ export function CategoriesView() {
   const qc = useQueryClient();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [uploadStatus, setUploadStatus] = useState('');
   const [form, setForm] = useState({
     name: '',
     description: '',
@@ -771,20 +1163,15 @@ export function CategoriesView() {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploading(true);
+    setUploadStatus('Compressing...');
     try {
-      const fd = new FormData();
-      fd.append('image', file);
-      const res = await adminFetch<{ url: string }>('/api/admin/upload', {
-        method: 'POST',
-        body: fd,
-      });
-      const apiBase = import.meta.env.VITE_API_URL || '';
-      setForm((f) => ({
-        ...f,
-        image: res.url.startsWith('/uploads') ? `${apiBase}${res.url}` : res.url,
-      }));
+      const url = await uploadCompressedImage(file, (info) =>
+        setUploadStatus(info.statusText)
+      );
+      setForm((f) => ({ ...f, image: url }));
     } finally {
       setUploading(false);
+      setUploadStatus('');
       e.target.value = '';
     }
   };
@@ -830,7 +1217,7 @@ export function CategoriesView() {
             />
             <label className="cursor-pointer rounded-xl border border-[#E8E4DE] px-3 py-2 text-xs hover:bg-[#F1ECE3]">
               <Upload className="h-3.5 w-3.5 inline mr-1" />
-              {uploading ? '...' : 'Upload'}
+              {uploading ? uploadStatus || 'Uploading...' : 'Upload'}
               <input type="file" accept="image/*" onChange={handleUpload} className="hidden" />
             </label>
           </div>
@@ -972,6 +1359,7 @@ export function OrdersView() {
             <tr>
               <th className="p-4">Order #</th>
               <th className="p-4">Customer</th>
+              <th className="p-4">Items (Size &amp; Colour)</th>
               <th className="p-4">Total</th>
               <th className="p-4">Payment</th>
               <th className="p-4">Update Status</th>
@@ -984,6 +1372,25 @@ export function OrdersView() {
                 <td className="p-4">
                   <div>{o.customerInfo.name}</div>
                   <div className="text-xs text-[#24201E]/60">{o.customerInfo.phone}</div>
+                </td>
+                <td className="p-4 space-y-1 max-w-[260px]">
+                  {(o.items || []).map((item, idx) => (
+                    <div key={idx} className="text-xs text-[#24201E]">
+                      <span className="font-medium">{item.name}</span> × {item.quantity}
+                      <div className="flex flex-wrap gap-1 mt-0.5">
+                        {item.selectedSize && (
+                          <span className="rounded bg-[#FAF8F3] border border-[#E8E4DE] px-1.5 py-0.5 text-[10px] font-semibold text-[#671F32]">
+                            Size: {item.selectedSize}
+                          </span>
+                        )}
+                        {item.selectedColor && (
+                          <span className="rounded bg-[#FAF8F3] border border-[#E8E4DE] px-1.5 py-0.5 text-[10px] font-semibold text-[#24201E]">
+                            Colour: {item.selectedColor}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  ))}
                 </td>
                 <td className="p-4 font-semibold">{formatINR(o.totalAmount)}</td>
                 <td className="p-4 text-xs uppercase">
@@ -1017,6 +1424,7 @@ export function ReviewsView() {
   const [ssCaption, setSsCaption] = useState('');
   const [ssUrl, setSsUrl] = useState('');
   const [ssUploading, setSsUploading] = useState(false);
+  const [ssUploadStatus, setSsUploadStatus] = useState('');
 
   const { data } = useQuery({
     queryKey: ['admin-reviews'],
@@ -1078,17 +1486,15 @@ export function ReviewsView() {
     const file = e.target.files?.[0];
     if (!file) return;
     setSsUploading(true);
+    setSsUploadStatus('Compressing...');
     try {
-      const fd = new FormData();
-      fd.append('image', file);
-      const res = await adminFetch<{ url: string }>('/api/admin/upload', {
-        method: 'POST',
-        body: fd,
-      });
-      const apiBase = import.meta.env.VITE_API_URL || '';
-      setSsUrl(res.url.startsWith('/uploads') ? `${apiBase}${res.url}` : res.url);
+      const url = await uploadCompressedImage(file, (info) =>
+        setSsUploadStatus(info.statusText)
+      );
+      setSsUrl(url);
     } finally {
       setSsUploading(false);
+      setSsUploadStatus('');
       e.target.value = '';
     }
   };
@@ -1126,7 +1532,7 @@ export function ReviewsView() {
             />
             <label className="cursor-pointer rounded-xl border border-[#E8E4DE] px-3 py-2 text-xs flex items-center gap-1 hover:bg-[#F1ECE3]">
               <Upload className="h-3.5 w-3.5" />
-              <span>{ssUploading ? '...' : 'Upload'}</span>
+              <span>{ssUploading ? ssUploadStatus || 'Uploading...' : 'Upload'}</span>
               <input
                 type="file"
                 accept="image/*"
@@ -1262,16 +1668,16 @@ export function SettingsView() {
           </h3>
           <div>
             <label className="block text-xs uppercase tracking-[0.14em] text-[#24201E]/65 mb-1">
-              WhatsApp Number (with country code, e.g. 919876543210)
+              WhatsApp Number (with country code, e.g. 919150312075)
             </label>
             <input
               value={String(current.whatsappNumber || '')}
               onChange={(e) => setForm({ ...current, whatsappNumber: e.target.value })}
-              placeholder="919876543210"
+              placeholder="919150312075"
               className="w-full rounded-xl border border-[#E8E4DE] px-4 py-2.5 text-sm"
             />
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label className="block text-xs uppercase tracking-[0.14em] text-[#24201E]/65 mb-1">
                 Instagram Profile URL
@@ -1280,7 +1686,7 @@ export function SettingsView() {
                 type="url"
                 value={String(current.instagramUrl || '')}
                 onChange={(e) => setForm({ ...current, instagramUrl: e.target.value })}
-                placeholder="https://instagram.com/laxmisilks"
+                placeholder="https://www.instagram.com/laxmi_silks_tirupur_?avpt=eDFnaXFvY24zeTlj"
                 className="w-full rounded-xl border border-[#E8E4DE] px-4 py-2.5 text-sm"
               />
             </div>
@@ -1292,7 +1698,19 @@ export function SettingsView() {
                 type="url"
                 value={String(current.facebookUrl || '')}
                 onChange={(e) => setForm({ ...current, facebookUrl: e.target.value })}
-                placeholder="https://facebook.com/laxmisilks"
+                placeholder="https://www.facebook.com/share/1DJoLJWMeQ/?mibextid=wwXIfr"
+                className="w-full rounded-xl border border-[#E8E4DE] px-4 py-2.5 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs uppercase tracking-[0.14em] text-[#24201E]/65 mb-1">
+                YouTube Channel URL
+              </label>
+              <input
+                type="url"
+                value={String(current.youtubeUrl || '')}
+                onChange={(e) => setForm({ ...current, youtubeUrl: e.target.value })}
+                placeholder="https://youtube.com/@laxmisilk?si=09_5YxdJa17bEY3C"
                 className="w-full rounded-xl border border-[#E8E4DE] px-4 py-2.5 text-sm"
               />
             </div>
@@ -1323,7 +1741,7 @@ export function SettingsView() {
               <input
                 value={String(current.supportPhone || '')}
                 onChange={(e) => setForm({ ...current, supportPhone: e.target.value })}
-                placeholder="+91 98765 43210"
+                placeholder="+91 91503 12075"
                 className="w-full rounded-xl border border-[#E8E4DE] px-4 py-2.5 text-sm"
               />
             </div>
@@ -1335,7 +1753,7 @@ export function SettingsView() {
                 type="email"
                 value={String(current.supportEmail || '')}
                 onChange={(e) => setForm({ ...current, supportEmail: e.target.value })}
-                placeholder="concierge@laxmisilks.com"
+                placeholder="onlykumeshkumar@gmail.com"
                 className="w-full rounded-xl border border-[#E8E4DE] px-4 py-2.5 text-sm"
               />
             </div>
@@ -1345,31 +1763,31 @@ export function SettingsView() {
         {/* Section 3: Shipping & COD */}
         <div className="rounded-2xl border border-[#E8E4DE] bg-white p-6 space-y-4">
           <h3 className="font-serif-editorial text-2xl text-[#671F32] border-b border-[#E8E4DE] pb-2">
-            3. Shipping &amp; Cash on Delivery
+            3. Shipping (Per KG) &amp; Cash on Delivery
           </h3>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs uppercase tracking-[0.14em] text-[#24201E]/65 mb-1">
-                Free Shipping Above (₹)
+                Tamil Nadu Shipping (₹ per KG)
               </label>
               <input
                 type="number"
-                value={Number(current.freeShippingThreshold || 2999)}
+                value={Number(current.tnShippingPerKg ?? 70)}
                 onChange={(e) =>
-                  setForm({ ...current, freeShippingThreshold: Number(e.target.value) })
+                  setForm({ ...current, tnShippingPerKg: Number(e.target.value) })
                 }
                 className="w-full rounded-xl border border-[#E8E4DE] px-4 py-2.5 text-sm"
               />
             </div>
             <div>
               <label className="block text-xs uppercase tracking-[0.14em] text-[#24201E]/65 mb-1">
-                Standard Shipping (₹)
+                Other States Shipping (₹ per KG)
               </label>
               <input
                 type="number"
-                value={Number(current.standardShippingCharge || 149)}
+                value={Number(current.otherShippingPerKg ?? 120)}
                 onChange={(e) =>
-                  setForm({ ...current, standardShippingCharge: Number(e.target.value) })
+                  setForm({ ...current, otherShippingPerKg: Number(e.target.value) })
                 }
                 className="w-full rounded-xl border border-[#E8E4DE] px-4 py-2.5 text-sm"
               />
@@ -1400,6 +1818,341 @@ export function SettingsView() {
           )}
         </div>
       </form>
+    </div>
+  );
+}
+
+const DELETE_SECTIONS: Array<{
+  key: 'orders' | 'crm' | 'erp' | 'reviews' | 'alerts';
+  label: string;
+  desc: string;
+}> = [
+  { key: 'orders', label: 'All Online Orders', desc: 'Deletes all customer orders & history' },
+  { key: 'crm', label: 'All CRM Data', desc: 'Deletes all CRM customer records' },
+  {
+    key: 'erp',
+    label: 'All ERP Data',
+    desc: 'Deletes POS/Wholesale invoices, purchase orders, suppliers & wholesale buyers',
+  },
+  { key: 'reviews', label: 'All Reviews', desc: 'Deletes all customer product reviews' },
+  { key: 'alerts', label: 'All Admin Alerts', desc: 'Clears order & low-stock alert history' },
+];
+
+export function DeleteDataView() {
+  const qc = useQueryClient();
+  const [selected, setSelected] = useState<string[]>([]);
+  const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
+  const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([]);
+  const [confirming, setConfirming] = useState(false);
+
+  const { data } = useQuery({
+    queryKey: ['admin-data-counts'],
+    queryFn: () =>
+      adminFetch<{ counts: Record<string, number> }>('/api/admin/data-counts'),
+  });
+
+  const { data: prodData } = useQuery({
+    queryKey: ['admin-products'],
+    queryFn: () => adminFetch<{ products: Product[] }>('/api/admin/products'),
+  });
+
+  const { data: catData } = useQuery({
+    queryKey: ['admin-categories'],
+    queryFn: () => adminFetch<{ categories: Category[] }>('/api/admin/categories'),
+  });
+
+  const counts = data?.counts || {};
+  const products = prodData?.products || [];
+  const categories = catData?.categories || [];
+  const allKeys = DELETE_SECTIONS.map((s) => s.key);
+
+  const allProductsSelected =
+    products.length > 0 && selectedProductIds.length === products.length;
+  const allCategoriesSelected =
+    categories.length > 0 && selectedCategoryIds.length === categories.length;
+  const allEverythingSelected =
+    selected.length === allKeys.length &&
+    (products.length === 0 || allProductsSelected) &&
+    (categories.length === 0 || allCategoriesSelected);
+
+  const totalSelectedCount =
+    selected.length + selectedProductIds.length + selectedCategoryIds.length;
+
+  const delMut = useMutation({
+    mutationFn: () =>
+      adminFetch<{ message: string; deleted: Record<string, number> }>(
+        '/api/admin/bulk-delete',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            targets: selected,
+            productIds: selectedProductIds,
+            categoryIds: selectedCategoryIds,
+          }),
+        }
+      ),
+    onSuccess: () => {
+      setSelected([]);
+      setSelectedProductIds([]);
+      setSelectedCategoryIds([]);
+      setConfirming(false);
+      qc.invalidateQueries();
+    },
+  });
+
+  return (
+    <div className="max-w-4xl space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="font-serif-editorial text-3xl text-[#24201E]">
+            Delete Data (Products, Categories, CRM &amp; ERP)
+          </h2>
+          <p className="text-xs text-[#24201E]/65">
+            Select individual Products, individual Categories, or CRM/ERP sections to delete.
+          </p>
+        </div>
+        <label className="inline-flex items-center gap-2 rounded-full border border-[#671F32] bg-white px-4 py-2 text-xs font-semibold text-[#671F32] cursor-pointer">
+          <input
+            type="checkbox"
+            checked={allEverythingSelected}
+            onChange={(e) => {
+              if (e.target.checked) {
+                setSelected([...allKeys]);
+                setSelectedProductIds(products.map((p) => p._id));
+                setSelectedCategoryIds(categories.map((c) => c._id));
+              } else {
+                setSelected([]);
+                setSelectedProductIds([]);
+                setSelectedCategoryIds([]);
+              }
+            }}
+            className="h-4 w-4 accent-[#671F32]"
+          />
+          <span>Select All Everything</span>
+        </label>
+      </div>
+
+      {/* 1. Select Products to Delete */}
+      <div className="rounded-2xl border border-[#E8E4DE] bg-white p-6 space-y-4">
+        <div className="flex items-center justify-between border-b border-[#E8E4DE] pb-3">
+          <label className="flex items-center gap-2.5 text-sm font-semibold text-[#671F32] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={allProductsSelected}
+              onChange={(e) =>
+                setSelectedProductIds(
+                  e.target.checked ? products.map((p) => p._id) : []
+                )
+              }
+              className="h-4 w-4 accent-[#671F32]"
+            />
+            <span>Products ({products.length})</span>
+          </label>
+          <span className="text-xs text-[#24201E]/60">
+            {selectedProductIds.length} selected
+          </span>
+        </div>
+
+        {products.length === 0 ? (
+          <p className="text-xs text-[#24201E]/55">No products available.</p>
+        ) : (
+          <div className="max-h-64 overflow-y-auto divide-y divide-[#E8E4DE] pr-1">
+            {products.map((p) => {
+              const checked = selectedProductIds.includes(p._id);
+              return (
+                <label
+                  key={p._id}
+                  className="flex items-center justify-between gap-3 py-2.5 px-2 rounded-xl cursor-pointer hover:bg-[#FAF8F3]"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={(e) =>
+                        setSelectedProductIds((prev) =>
+                          e.target.checked
+                            ? [...prev, p._id]
+                            : prev.filter((id) => id !== p._id)
+                        )
+                      }
+                      className="h-4 w-4 accent-[#671F32] shrink-0"
+                    />
+                    <img
+                      src={p.images[0]?.url}
+                      alt={p.name}
+                      className="h-9 w-8 rounded object-cover shrink-0 border border-[#E8E4DE]"
+                    />
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-[#24201E] truncate">
+                        {p.name}
+                      </div>
+                      <div className="text-[11px] text-[#24201E]/55">
+                        {p.sku} · Stock: {p.stock}
+                      </div>
+                    </div>
+                  </div>
+                  <span className="text-xs font-semibold text-[#671F32] shrink-0">
+                    {formatINR(p.price)}
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* 2. Select Categories to Delete */}
+      <div className="rounded-2xl border border-[#E8E4DE] bg-white p-6 space-y-4">
+        <div className="flex items-center justify-between border-b border-[#E8E4DE] pb-3">
+          <label className="flex items-center gap-2.5 text-sm font-semibold text-[#671F32] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={allCategoriesSelected}
+              onChange={(e) =>
+                setSelectedCategoryIds(
+                  e.target.checked ? categories.map((c) => c._id) : []
+                )
+              }
+              className="h-4 w-4 accent-[#671F32]"
+            />
+            <span>Categories ({categories.length})</span>
+          </label>
+          <span className="text-xs text-[#24201E]/60">
+            {selectedCategoryIds.length} selected
+          </span>
+        </div>
+
+        {categories.length === 0 ? (
+          <p className="text-xs text-[#24201E]/55">No categories available.</p>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-56 overflow-y-auto pr-1">
+            {categories.map((c) => {
+              const checked = selectedCategoryIds.includes(c._id);
+              return (
+                <label
+                  key={c._id}
+                  className={`flex items-center gap-3 rounded-xl border px-3 py-2 cursor-pointer transition-colors ${
+                    checked
+                      ? 'border-red-300 bg-red-50/50'
+                      : 'border-[#E8E4DE] hover:bg-[#FAF8F3]'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={(e) =>
+                      setSelectedCategoryIds((prev) =>
+                        e.target.checked
+                          ? [...prev, c._id]
+                          : prev.filter((id) => id !== c._id)
+                      )
+                    }
+                    className="h-4 w-4 accent-[#671F32] shrink-0"
+                  />
+                  <span className="text-xs font-medium text-[#24201E] truncate">
+                    {c.name}
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* 3. CRM, ERP, Orders, Reviews & Alerts */}
+      <div className="rounded-2xl border border-[#E8E4DE] bg-white p-6 space-y-4">
+        <div className="flex items-center justify-between border-b border-[#E8E4DE] pb-3">
+          <label className="flex items-center gap-2.5 text-sm font-semibold text-[#671F32] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={selected.length === allKeys.length}
+              onChange={(e) => setSelected(e.target.checked ? [...allKeys] : [])}
+              className="h-4 w-4 accent-[#671F32]"
+            />
+            <span>CRM, ERP, Orders &amp; Other Data</span>
+          </label>
+          <span className="text-xs text-[#24201E]/60">
+            {selected.length} of {allKeys.length} selected
+          </span>
+        </div>
+
+        <div className="divide-y divide-[#E8E4DE]">
+          {DELETE_SECTIONS.map((sec) => {
+            const checked = selected.includes(sec.key);
+            return (
+              <label
+                key={sec.key}
+                className="flex items-center justify-between gap-4 py-3 cursor-pointer hover:bg-[#FAF8F3] px-2 rounded-xl"
+              >
+                <div className="flex items-start gap-3">
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={(e) =>
+                      setSelected((prev) =>
+                        e.target.checked
+                          ? [...prev, sec.key]
+                          : prev.filter((k) => k !== sec.key)
+                      )
+                    }
+                    className="mt-1 h-4 w-4 accent-[#671F32]"
+                  />
+                  <div>
+                    <div className="text-sm font-semibold text-[#24201E]">{sec.label}</div>
+                    <div className="text-xs text-[#24201E]/60">{sec.desc}</div>
+                  </div>
+                </div>
+                <span className="rounded-full bg-[#FAF8F3] border border-[#E8E4DE] px-3 py-1 text-xs font-semibold text-[#671F32] shrink-0">
+                  {counts[sec.key] ?? 0} records
+                </span>
+              </label>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Action Bar */}
+      <div className="rounded-2xl border border-[#E8E4DE] bg-white p-5 flex flex-wrap items-center gap-3">
+        {!confirming ? (
+          <button
+            type="button"
+            disabled={totalSelectedCount === 0 || delMut.isPending}
+            onClick={() => setConfirming(true)}
+            className="inline-flex items-center gap-2 rounded-full bg-red-600 px-6 py-2.5 text-xs uppercase tracking-[0.16em] text-white hover:bg-red-700 disabled:opacity-40"
+          >
+            <Trash2 className="h-4 w-4" />
+            <span>Delete Selected ({totalSelectedCount})</span>
+          </button>
+        ) : (
+          <>
+            <span className="text-xs font-semibold text-red-700">
+              Permanently delete {selectedProductIds.length} product(s),{' '}
+              {selectedCategoryIds.length} category(ies), and {selected.length} section(s)?
+            </span>
+            <button
+              type="button"
+              disabled={delMut.isPending}
+              onClick={() => delMut.mutate()}
+              className="rounded-full bg-red-700 px-5 py-2 text-xs uppercase tracking-[0.14em] text-white hover:bg-red-800"
+            >
+              {delMut.isPending ? 'Deleting...' : 'Confirm Delete'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirming(false)}
+              className="rounded-full border border-[#E8E4DE] px-5 py-2 text-xs uppercase"
+            >
+              Cancel
+            </button>
+          </>
+        )}
+
+        {delMut.isSuccess && (
+          <span className="text-xs font-medium text-emerald-700">
+            Selected data deleted successfully!
+          </span>
+        )}
+      </div>
     </div>
   );
 }

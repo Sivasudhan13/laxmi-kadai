@@ -24,7 +24,7 @@ export function OrderConfirmationPage() {
   });
 
   const fallbackWhatsappUrl = buildWhatsAppLink(
-    settingsData?.settings?.whatsappNumber || '919876543210',
+    settingsData?.settings?.whatsappNumber || '919150312075',
     order
       ? `Namaste LAXMI! I have placed Order *${order.orderNumber}* for ${formatINR(order.totalAmount)} (${order.paymentMethod.toUpperCase()}). Customer: ${order.customerInfo.name}, Phone: ${order.customerInfo.phone}.`
       : `Namaste LAXMI! I have just placed Order *${orderNumber || ''}*.`

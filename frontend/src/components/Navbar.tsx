@@ -16,7 +16,21 @@ import { useStore } from '../store/useStore';
 import { apiFetch } from '../lib/api';
 import type { NavItem, StoreSettings } from '../types';
 
-const SIZE_OPTIONS = ['S', 'M', 'L', 'XL', 'XXL'];
+const SIZE_OPTIONS = ['S', 'M', 'L', 'XL', 'XXL', 'XXXL', '4XL', '5XL'];
+
+const TWO_PIECE_SUB_ITEMS = [
+  { label: 'Kurti & Pant Set', to: '/shop?category=two-piece-set&search=Kurti' },
+  { label: 'Coord Sets', to: '/shop?category=coord-sets' },
+  { label: 'Cotton Two-Piece Set', to: '/shop?category=two-piece-set&search=Cotton' },
+  { label: 'A-Line / Umbrella Set', to: '/shop?category=aline-umbrella' },
+];
+
+const THREE_PIECE_SUB_ITEMS = [
+  { label: 'Kurti with Pant & Dupatta', to: '/shop?category=kurti-with-pant-dupatta' },
+  { label: 'Salwar Suit Set', to: '/shop?category=salwar-suits' },
+  { label: 'Chanderi 3-Piece Set', to: '/shop?category=three-piece-set&search=Chanderi' },
+  { label: 'Festive & Anarkali Set', to: '/shop?category=three-piece-set' },
+];
 
 const FALLBACK_NAV: NavItem[] = [
   { label: 'Home', url: '/', showSizeDropdown: false },
@@ -108,29 +122,78 @@ export function Navbar() {
                   </Link>
 
                   {hasSizes && openDropdown === item.label && (
-                    <div className="absolute left-0 top-full w-48 rounded-xl border border-[#EAEAEA] bg-white p-2 shadow-xl z-50">
-                      <Link
-                        to={item.url}
-                        className="block rounded-lg px-3 py-2 text-xs font-semibold text-[#671F32] hover:bg-[#F6F6F6]"
-                      >
-                        View All {item.label}
-                      </Link>
-                      <div className="my-1 border-t border-[#EAEAEA]" />
-                      <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-[#111111]/50">
-                        Shop by Size
+                    slug === 'two-piece-set' || slug === 'three-piece-set' || /set/i.test(item.label) ? (
+                      <div className="absolute left-0 top-full w-[410px] rounded-xl border border-[#EAEAEA] bg-white p-3 shadow-xl z-50 grid grid-cols-2 gap-3">
+                        <div className="border-r border-[#EAEAEA] pr-3 space-y-1">
+                          <div className="px-2 py-1 text-[10px] uppercase tracking-wider text-[#111111]/50">
+                            {slug === 'three-piece-set' || /three/i.test(item.label)
+                              ? 'Three-Piece Styles'
+                              : 'Two-Piece Styles'}
+                          </div>
+                          {(slug === 'three-piece-set' || /three/i.test(item.label)
+                            ? THREE_PIECE_SUB_ITEMS
+                            : TWO_PIECE_SUB_ITEMS
+                          ).map((sub) => (
+                            <Link
+                              key={sub.label}
+                              to={sub.to}
+                              className="block rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#111111] hover:bg-[#FAF8F3] hover:text-[#671F32] transition-colors"
+                            >
+                              {sub.label}
+                            </Link>
+                          ))}
+                          <div className="pt-1 border-t border-[#EAEAEA]">
+                            <Link
+                              to={item.url}
+                              className="block rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[#671F32] hover:bg-[#F6F6F6]"
+                            >
+                              View All {item.label}
+                            </Link>
+                          </div>
+                        </div>
+
+                        <div>
+                          <div className="px-1 py-1 text-[10px] uppercase tracking-wider text-[#111111]/50">
+                            Shop by Size
+                          </div>
+                          <div className="grid grid-cols-2 gap-1.5 pt-1">
+                            {SIZE_OPTIONS.map((sz) => (
+                              <Link
+                                key={sz}
+                                to={`/shop?category=${slug}&size=${sz}`}
+                                className="rounded-lg border border-[#EAEAEA] py-1.5 text-center text-xs font-medium text-[#111111] hover:border-[#671F32] hover:bg-[#671F32] hover:text-white transition-colors"
+                              >
+                                {sz}
+                              </Link>
+                            ))}
+                          </div>
+                        </div>
                       </div>
-                      <div className="grid grid-cols-3 gap-1 p-1">
-                        {SIZE_OPTIONS.map((sz) => (
-                          <Link
-                            key={sz}
-                            to={`/shop?category=${slug}&size=${sz}`}
-                            className="rounded-lg border border-[#EAEAEA] py-1.5 text-center text-xs font-medium text-[#111111] hover:border-[#671F32] hover:bg-[#671F32] hover:text-white transition-colors"
-                          >
-                            {sz}
-                          </Link>
-                        ))}
+                    ) : (
+                      <div className="absolute left-0 top-full w-48 rounded-xl border border-[#EAEAEA] bg-white p-2 shadow-xl z-50">
+                        <Link
+                          to={item.url}
+                          className="block rounded-lg px-3 py-2 text-xs font-semibold text-[#671F32] hover:bg-[#F6F6F6]"
+                        >
+                          View All {item.label}
+                        </Link>
+                        <div className="my-1 border-t border-[#EAEAEA]" />
+                        <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-[#111111]/50">
+                          Shop by Size
+                        </div>
+                        <div className="grid grid-cols-3 gap-1 p-1">
+                          {SIZE_OPTIONS.map((sz) => (
+                            <Link
+                              key={sz}
+                              to={`/shop?category=${slug}&size=${sz}`}
+                              className="rounded-lg border border-[#EAEAEA] py-1.5 text-center text-xs font-medium text-[#111111] hover:border-[#671F32] hover:bg-[#671F32] hover:text-white transition-colors"
+                            >
+                              {sz}
+                            </Link>
+                          ))}
+                        </div>
                       </div>
-                    </div>
+                    )
                   )}
                 </div>
               );

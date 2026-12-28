@@ -11,7 +11,7 @@ export function WhatsAppButton() {
     staleTime: 1000 * 60 * 5,
   });
 
-  const phone = data?.settings?.whatsappNumber || '919876543210';
+  const phone = data?.settings?.whatsappNumber || '919150312075';
   const href = buildWhatsAppLink(
     phone,
     'Namaste LAXMI Concierge! I would like personal shopping assistance regarding your collections.'

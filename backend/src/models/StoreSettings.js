@@ -27,18 +27,30 @@ const storeSettingsSchema = new mongoose.Schema(
   {
     storeName: { type: String, default: 'LAXMI Silks & Readymades' },
     tagline: { type: String, default: 'Elegance Woven Into Every Moment.' },
-    whatsappNumber: { type: String, default: '919876543210' },
-    supportEmail: { type: String, default: 'concierge@laxmisilks.com' },
-    supportPhone: { type: String, default: '+91 98765 43210' },
+    whatsappNumber: { type: String, default: '919150312075' },
+    supportEmail: { type: String, default: 'onlykumeshkumar@gmail.com' },
+    supportPhone: { type: String, default: '+91 91503 12075' },
     storeAddress: {
       type: String,
-      default: '42 Heritage Silk Arcade, Jayanagar 4th Block, Bengaluru, Karnataka 560011',
+      default: '18E Ramana Complex, Sirupooluvapatti Pirivu, 15 - Velampalayam, Tirupur - 641652',
     },
-    instagramUrl: { type: String, default: 'https://instagram.com/laxmisilks' },
-    facebookUrl: { type: String, default: 'https://facebook.com/laxmisilks' },
+    instagramUrl: {
+      type: String,
+      default: 'https://www.instagram.com/laxmi_silks_tirupur_?avpt=eDFnaXFvY24zeTlj',
+    },
+    facebookUrl: {
+      type: String,
+      default: 'https://www.facebook.com/share/1DJoLJWMeQ/?mibextid=wwXIfr',
+    },
+    youtubeUrl: {
+      type: String,
+      default: 'https://youtube.com/@laxmisilk?si=09_5YxdJa17bEY3C',
+    },
     codEnabled: { type: Boolean, default: true },
     freeShippingThreshold: { type: Number, default: 2999 },
-    standardShippingCharge: { type: Number, default: 149 },
+    standardShippingCharge: { type: Number, default: 70 },
+    tnShippingPerKg: { type: Number, default: 70 },
+    otherShippingPerKg: { type: Number, default: 120 },
     productCardShape: {
       type: String,
       enum: ['rounded', 'sharp', 'soft', 'arch', 'pill'],

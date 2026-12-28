@@ -5,10 +5,11 @@ import { protect } from '../middleware/auth.js';
 
 const router = express.Router();
 
-export async function validateCartItems(rawItems = []) {
+export async function validateCartItems(rawItems = [], shippingState = '') {
   const validated = [];
   const issues = [];
   let subtotal = 0;
+  let totalWeightKg = 0;
 
   for (const item of rawItems) {
     const productId = item.productId || item.product?._id || item.product;
@@ -47,6 +48,8 @@ export async function validateCartItems(rawItems = []) {
       });
     }
 
+    const itemWeightKg = Number(product.weightKg) > 0 ? Number(product.weightKg) : 0.5;
+    totalWeightKg += itemWeightKg * safeQty;
     subtotal += product.price * safeQty;
     validated.push({
       productId: product._id.toString(),
@@ -59,6 +62,7 @@ export async function validateCartItems(rawItems = []) {
         discountPercent: product.discountPercent,
         image: product.images[0]?.url || '',
         stock: availableStock,
+        weightKg: itemWeightKg,
         category: product.category,
       },
       quantity: safeQty,
@@ -71,15 +75,25 @@ export async function validateCartItems(rawItems = []) {
   let settings = await StoreSettings.findOne();
   if (!settings) settings = await StoreSettings.create({});
 
-  const shippingCharge =
-    subtotal === 0 || subtotal >= settings.freeShippingThreshold
-      ? 0
-      : settings.standardShippingCharge;
+  const trimmedState = String(shippingState || '').trim();
+  const isTamilNadu = !trimmedState || /tamil\s*nadu|^tn$/i.test(trimmedState);
+  const tnRate = settings.tnShippingPerKg ?? 70;
+  const otherRate = settings.otherShippingPerKg ?? 120;
+  const ratePerKg = isTamilNadu ? tnRate : otherRate;
+  const roundedWeightKg = Math.round(totalWeightKg * 100) / 100;
+  const billableKg = subtotal === 0 ? 0 : Math.max(1, Math.ceil(roundedWeightKg));
+  const shippingCharge = subtotal === 0 ? 0 : billableKg * ratePerKg;
 
   return {
     items: validated,
     issues,
     subtotal,
+    totalWeightKg: roundedWeightKg,
+    billableKg,
+    ratePerKg,
+    tnShippingPerKg: tnRate,
+    otherShippingPerKg: otherRate,
+    isTamilNadu,
     shippingCharge,
     totalAmount: subtotal + shippingCharge,
     freeShippingThreshold: settings.freeShippingThreshold,
@@ -88,7 +102,7 @@ export async function validateCartItems(rawItems = []) {
 
 router.post('/revalidate', async (req, res, next) => {
   try {
-    const result = await validateCartItems(req.body.items || []);
+    const result = await validateCartItems(req.body.items || [], req.body.state || '');
     res.json(result);
   } catch (err) {
     next(err);

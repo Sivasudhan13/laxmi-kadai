@@ -9,6 +9,46 @@ router.get('/', async (req, res, next) => {
     let settings = await StoreSettings.findOne();
     if (!settings) {
       settings = await StoreSettings.create({});
+    } else {
+      let dirty = false;
+      if (settings.whatsappNumber === '919876543210') {
+        settings.whatsappNumber = '919150312075';
+        dirty = true;
+      }
+      if (settings.supportPhone === '+91 98765 43210') {
+        settings.supportPhone = '+91 91503 12075';
+        dirty = true;
+      }
+      if (settings.supportEmail === 'concierge@laxmisilks.com') {
+        settings.supportEmail = 'onlykumeshkumar@gmail.com';
+        dirty = true;
+      }
+      if (settings.storeAddress?.includes('Heritage Silk Arcade')) {
+        settings.storeAddress =
+          '18E Ramana Complex, Sirupooluvapatti Pirivu, 15 - Velampalayam, Tirupur - 641652';
+        dirty = true;
+      }
+      if (!settings.instagramUrl || /laxmisilks/i.test(settings.instagramUrl)) {
+        settings.instagramUrl = 'https://www.instagram.com/laxmi_silks_tirupur_?avpt=eDFnaXFvY24zeTlj';
+        dirty = true;
+      }
+      if (!settings.facebookUrl || /laxmisilk$/i.test(settings.facebookUrl) || /laxmisilks/i.test(settings.facebookUrl)) {
+        settings.facebookUrl = 'https://www.facebook.com/share/1DJoLJWMeQ/?mibextid=wwXIfr';
+        dirty = true;
+      }
+      if (!settings.youtubeUrl) {
+        settings.youtubeUrl = 'https://youtube.com/@laxmisilk?si=09_5YxdJa17bEY3C';
+        dirty = true;
+      }
+      if (settings.tnShippingPerKg === undefined) {
+        settings.tnShippingPerKg = 70;
+        dirty = true;
+      }
+      if (settings.otherShippingPerKg === undefined) {
+        settings.otherShippingPerKg = 120;
+        dirty = true;
+      }
+      if (dirty) await settings.save();
     }
     const obj = settings.toObject();
     const origin = process.env.BACKEND_URL || `${req.protocol}://${req.get('host')}`;

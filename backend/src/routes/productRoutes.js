@@ -26,9 +26,19 @@ router.get('/filters', async (req, res, next) => {
       }
     }
 
+    const SIZE_ORDER = ['S', 'M', 'L', 'XL', 'XXL', 'XXXL', '4XL', '5XL', 'Free Size (6.2m)'];
+    const sortedSizes = Array.from(sizeSet).sort((a, b) => {
+      const ia = SIZE_ORDER.indexOf(a);
+      const ib = SIZE_ORDER.indexOf(b);
+      if (ia !== -1 && ib !== -1) return ia - ib;
+      if (ia !== -1) return -1;
+      if (ib !== -1) return 1;
+      return a.localeCompare(b);
+    });
+
     res.json({
       colors: Array.from(colorMap.values()),
-      sizes: Array.from(sizeSet),
+      sizes: sortedSizes,
       priceRange: {
         min: minPrice === Infinity ? 0 : minPrice,
         max: maxPrice,

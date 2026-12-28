@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import Order from '../models/Order.js';
 import Product from '../models/Product.js';
 import StoreSettings from '../models/StoreSettings.js';
+import AdminAlert from '../models/AdminAlert.js';
 import { protect, optionalAuth } from '../middleware/auth.js';
 import { validateCartItems } from './cartRoutes.js';
 import { getRazorpayClient, isRazorpayConfigured, verifyRazorpaySignature } from '../utils/razorpay.js';
@@ -17,9 +18,13 @@ function generateOrderNumber() {
 }
 
 async function decrementStockAndRecordSales(items) {
+  const LOW_STOCK_THRESHOLD = 5;
   for (const item of items) {
     const product = await Product.findById(item.productId || item.product);
     if (!product) continue;
+
+    let trackedSize = '';
+    let remainingForSize = null;
 
     if (product.sizes && product.sizes.length > 0 && item.selectedSize) {
       const sizeEntry = product.sizes.find(
@@ -27,12 +32,41 @@ async function decrementStockAndRecordSales(items) {
       );
       if (sizeEntry) {
         sizeEntry.stock = Math.max(0, sizeEntry.stock - item.quantity);
+        trackedSize = sizeEntry.size;
+        remainingForSize = sizeEntry.stock;
       }
     } else {
       product.stock = Math.max(0, product.stock - item.quantity);
     }
     product.salesCount = (product.salesCount || 0) + item.quantity;
     await product.save();
+
+    if (trackedSize && remainingForSize !== null && remainingForSize <= LOW_STOCK_THRESHOLD) {
+      await AdminAlert.create({
+        type: 'low_stock',
+        title: `Low Stock: ${product.name} (${trackedSize})`,
+        message:
+          remainingForSize === 0
+            ? `${product.name} — Size ${trackedSize} is now OUT OF STOCK (0 left).`
+            : `${product.name} — Size ${trackedSize} is running low (${remainingForSize} left).`,
+        productId: product._id,
+        productName: product.name,
+        size: trackedSize,
+        remainingStock: remainingForSize,
+      });
+    } else if (product.stock <= LOW_STOCK_THRESHOLD) {
+      await AdminAlert.create({
+        type: 'low_stock',
+        title: `Low Stock: ${product.name}`,
+        message:
+          product.stock === 0
+            ? `${product.name} is now OUT OF STOCK (0 left).`
+            : `${product.name} total stock is running low (${product.stock} left).`,
+        productId: product._id,
+        productName: product.name,
+        remainingStock: product.stock,
+      });
+    }
   }
 }
 
@@ -52,7 +86,7 @@ router.post('/razorpay/create-order', optionalAuth, async (req, res, next) => {
       return res.status(400).json({ message: 'Complete delivery address is required' });
     }
 
-    const validated = await validateCartItems(items);
+    const validated = await validateCartItems(items, shippingAddress.state);
     if (validated.items.length === 0 || validated.issues.length > 0) {
       return res.status(400).json({
         message: validated.issues[0]?.message || 'Cart is empty or contains unavailable items',
@@ -188,10 +222,26 @@ router.post('/razorpay/verify', optionalAuth, async (req, res, next) => {
     });
     await order.save();
 
+    await AdminAlert.create({
+      type: 'order_confirmed',
+      title: `Order Confirmed: #${order.orderNumber}`,
+      message: `Online payment confirmed for ${order.customerInfo.name} — ₹${order.totalAmount.toLocaleString('en-IN')} (${order.items.length} item(s)).`,
+      orderId: order._id,
+      orderNumber: order.orderNumber,
+    });
+
     if (req.user) {
       req.user.cart = [];
       await req.user.save();
     }
+
+    await AdminAlert.create({
+      type: 'order_confirmed',
+      title: `Order Confirmed: #${order.orderNumber}`,
+      message: `New COD order confirmed from ${order.customerInfo.name} (${order.shippingAddress.city}, ${order.shippingAddress.state}) — ₹${order.totalAmount.toLocaleString('en-IN')}.`,
+      orderId: order._id,
+      orderNumber: order.orderNumber,
+    });
 
     const settings = await StoreSettings.findOne();
     const whatsappNotify = await notifyOwnerWhatsApp(order, settings?.whatsappNumber);
@@ -223,7 +273,7 @@ router.post('/cod', optionalAuth, async (req, res, next) => {
       return res.status(400).json({ message: 'Complete delivery address is required' });
     }
 
-    const validated = await validateCartItems(items);
+    const validated = await validateCartItems(items, shippingAddress.state);
     if (validated.items.length === 0 || validated.issues.length > 0) {
       return res.status(400).json({
         message: validated.issues[0]?.message || 'Cart is empty or contains unavailable items',
@@ -276,6 +326,14 @@ router.post('/cod', optionalAuth, async (req, res, next) => {
       req.user.cart = [];
       await req.user.save();
     }
+
+    await AdminAlert.create({
+      type: 'order_confirmed',
+      title: `Order Confirmed: #${order.orderNumber}`,
+      message: `New COD order confirmed from ${order.customerInfo.name} (${order.shippingAddress.city}, ${order.shippingAddress.state}) — ₹${order.totalAmount.toLocaleString('en-IN')}.`,
+      orderId: order._id,
+      orderNumber: order.orderNumber,
+    });
 
     const whatsappNotify = await notifyOwnerWhatsApp(order, settings?.whatsappNumber);
 

@@ -28,7 +28,7 @@ export function formatOrderWhatsAppMessage(order) {
 }
 
 export function buildOrderWhatsAppUrl(order, ownerWhatsappNumber) {
-  const cleaned = String(ownerWhatsappNumber || '919876543210').replace(/[^0-9]/g, '');
+  const cleaned = String(ownerWhatsappNumber || '919150312075').replace(/[^0-9]/g, '');
   const message = formatOrderWhatsAppMessage(order);
   return `https://wa.me/${cleaned}?text=${encodeURIComponent(message)}`;
 }

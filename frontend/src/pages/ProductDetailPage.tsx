@@ -201,7 +201,7 @@ export function ProductDetailPage() {
   const inWishlist = wishlistIds.includes(product._id);
   const reviews = reviewsData?.reviews || [];
   const whatsappHref = buildWhatsAppLink(
-    settingsData?.settings?.whatsappNumber || '919876543210',
+    settingsData?.settings?.whatsappNumber || '919150312075',
     `Namaste LAXMI! I would like to inquire about "${product.name}" (SKU: ${product.sku}).`
   );
 
@@ -361,28 +361,43 @@ export function ProductDetailPage() {
               <div>
                 <div className="text-xs uppercase tracking-[0.18em] text-[#24201E]/65 mb-2.5">
                   Colour: <span className="text-[#24201E] font-semibold">{selectedColor}</span>
+                  {selectedSize && (
+                    <span className="ml-2 text-[11px] normal-case tracking-normal text-[#24201E]/55">
+                      (for size {selectedSize})
+                    </span>
+                  )}
                 </div>
                 <div className="flex flex-wrap gap-3">
-                  {product.colors.map((c) => (
-                    <button
-                      key={c.name}
-                      onClick={() => {
-                        setSelectedColor(c.name);
-                        if (product.images[c.imageIndex]) setActiveImg(c.imageIndex);
-                      }}
-                      className={`flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs transition-all ${
-                        selectedColor === c.name
-                          ? 'border-[#671F32] bg-white shadow-xs font-medium'
-                          : 'border-[#E8E4DE] bg-white/60 hover:border-[#671F32]'
-                      }`}
-                    >
-                      <span
-                        style={{ backgroundColor: c.hex }}
-                        className="h-4 w-4 rounded-full border border-black/15"
-                      />
-                      <span>{c.name}</span>
-                    </button>
-                  ))}
+                  {product.colors.map((c) => {
+                    const sizeEntry = product.sizes?.find((s) => s.size === selectedSize);
+                    const allowedForSize =
+                      !sizeEntry?.colors ||
+                      sizeEntry.colors.length === 0 ||
+                      sizeEntry.colors.includes(c.name);
+                    return (
+                      <button
+                        key={c.name}
+                        disabled={!allowedForSize}
+                        onClick={() => {
+                          setSelectedColor(c.name);
+                          if (product.images[c.imageIndex]) setActiveImg(c.imageIndex);
+                        }}
+                        className={`flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs transition-all ${
+                          !allowedForSize
+                            ? 'border-[#E8E4DE] bg-[#F6F6F6] text-[#24201E]/30 line-through cursor-not-allowed'
+                            : selectedColor === c.name
+                            ? 'border-[#671F32] bg-white shadow-xs font-medium'
+                            : 'border-[#E8E4DE] bg-white/60 hover:border-[#671F32]'
+                        }`}
+                      >
+                        <span
+                          style={{ backgroundColor: c.hex }}
+                          className="h-4 w-4 rounded-full border border-black/15"
+                        />
+                        <span>{c.name}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -406,19 +421,42 @@ export function ProductDetailPage() {
                     <button
                       key={s.size}
                       disabled={s.stock <= 0}
-                      onClick={() => setSelectedSize(s.size)}
-                      className={`rounded-full border px-4 py-2 text-xs transition-colors ${
+                      onClick={() => {
+                        setSelectedSize(s.size);
+                        if (s.colors && s.colors.length > 0 && !s.colors.includes(selectedColor)) {
+                          setSelectedColor(s.colors[0]);
+                        }
+                      }}
+                      className={`flex flex-col items-center rounded-2xl border px-4 py-2 text-xs transition-colors min-w-[64px] ${
                         selectedSize === s.size
                           ? 'border-[#671F32] bg-[#671F32] text-white'
                           : s.stock <= 0
-                          ? 'border-[#E8E4DE] text-[#24201E]/30 line-through cursor-not-allowed'
+                          ? 'border-[#E8E4DE] bg-[#F6F6F6] text-[#24201E]/35 cursor-not-allowed'
                           : 'border-[#E8E4DE] bg-white text-[#24201E] hover:border-[#671F32]'
                       }`}
                     >
-                      {s.size}
+                      <span className={`font-semibold ${s.stock <= 0 ? 'line-through' : ''}`}>
+                        {s.size}
+                      </span>
+                      <span
+                        className={`text-[10px] mt-0.5 ${
+                          selectedSize === s.size
+                            ? 'text-white/85'
+                            : s.stock <= 0
+                            ? 'text-red-500/75'
+                            : s.stock <= 5
+                            ? 'text-amber-700 font-medium'
+                            : 'text-[#24201E]/55'
+                        }`}
+                      >
+                        {s.stock <= 0 ? 'Out of stock' : `${s.stock} left`}
+                      </span>
                     </button>
                   ))}
                 </div>
+                <p className="mt-2 text-[11px] text-[#24201E]/60">
+                  Weight: {product.weightKg || 0.5} kg · Shipping: ₹{settingsData?.settings?.tnShippingPerKg ?? 70}/kg (Tamil Nadu) · ₹{settingsData?.settings?.otherShippingPerKg ?? 120}/kg (Other States)
+                </p>
               </div>
             )}
 

@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Instagram, Facebook, MapPin, Phone, Mail, MessageCircle } from 'lucide-react';
+import { Instagram, Facebook, Youtube, MapPin, Phone, Mail, MessageCircle } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { buildWhatsAppLink } from '../lib/format';
 import type { StoreSettings } from '../types';
@@ -14,7 +14,7 @@ export function Footer() {
 
   const s = data?.settings;
   const whatsappLink = buildWhatsAppLink(
-    s?.whatsappNumber || '919876543210',
+    s?.whatsappNumber || '919150312075',
     'Namaste LAXMI Silks & Readymades! I have a question.'
   );
 
@@ -35,7 +35,11 @@ export function Footer() {
             </p>
             <div className="flex items-center gap-3 pt-1">
               <a
-                href={s?.instagramUrl || 'https://instagram.com'}
+                href={
+                  s?.instagramUrl && !/laxmisilks/i.test(s.instagramUrl)
+                    ? s.instagramUrl
+                    : 'https://www.instagram.com/laxmi_silks_tirupur_?avpt=eDFnaXFvY24zeTlj'
+                }
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Instagram"
@@ -44,13 +48,26 @@ export function Footer() {
                 <Instagram className="h-4 w-4" />
               </a>
               <a
-                href={s?.facebookUrl || 'https://facebook.com'}
+                href={
+                  s?.facebookUrl && !/laxmisilks|facebook\.com\/laxmisilk$/i.test(s.facebookUrl)
+                    ? s.facebookUrl
+                    : 'https://www.facebook.com/share/1DJoLJWMeQ/?mibextid=wwXIfr'
+                }
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Facebook"
                 className="flex h-9 w-9 items-center justify-center rounded-full border border-white/20 text-white/80 hover:border-[#C5A46D] hover:text-[#C5A46D] transition-colors"
               >
                 <Facebook className="h-4 w-4" />
+              </a>
+              <a
+                href={s?.youtubeUrl || 'https://youtube.com/@laxmisilk?si=09_5YxdJa17bEY3C'}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="YouTube"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-white/20 text-white/80 hover:border-[#C5A46D] hover:text-[#C5A46D] transition-colors"
+              >
+                <Youtube className="h-4 w-4" />
               </a>
               <a
                 href={whatsappLink}
@@ -139,16 +156,16 @@ export function Footer() {
                 <MapPin className="h-4 w-4 text-[#C5A46D] shrink-0 mt-1" />
                 <span>
                   {s?.storeAddress ||
-                    '42 Heritage Silk Arcade, Jayanagar 4th Block, Bengaluru, Karnataka 560011'}
+                    '18E Ramana Complex, Sirupooluvapatti Pirivu, 15 - Velampalayam, Tirupur - 641652'}
                 </span>
               </li>
               <li className="flex items-center gap-2.5">
                 <Phone className="h-4 w-4 text-[#C5A46D] shrink-0" />
-                <span>{s?.supportPhone || '+91 98765 43210'}</span>
+                <span>{s?.supportPhone || '+91 91503 12075'}</span>
               </li>
               <li className="flex items-center gap-2.5">
                 <Mail className="h-4 w-4 text-[#C5A46D] shrink-0" />
-                <span>{s?.supportEmail || 'concierge@laxmisilks.com'}</span>
+                <span>{s?.supportEmail || 'onlykumeshkumar@gmail.com'}</span>
               </li>
               <li>
                 <a
@@ -158,7 +175,7 @@ export function Footer() {
                   className="inline-flex items-center gap-2 text-xs text-[#C5A46D] hover:underline"
                 >
                   <MessageCircle className="h-4 w-4 shrink-0" />
-                  <span>WhatsApp: +{s?.whatsappNumber || '919876543210'}</span>
+                  <span>WhatsApp: +{s?.whatsappNumber || '919150312075'}</span>
                 </a>
               </li>
             </ul>

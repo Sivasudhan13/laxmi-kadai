@@ -9,6 +9,12 @@ import ReviewScreenshot from '../models/ReviewScreenshot.js';
 import User from '../models/User.js';
 import Newsletter from '../models/Newsletter.js';
 import StoreSettings from '../models/StoreSettings.js';
+import AdminAlert from '../models/AdminAlert.js';
+import CrmCustomer from '../models/CrmCustomer.js';
+import Invoice from '../models/Invoice.js';
+import PurchaseOrder from '../models/PurchaseOrder.js';
+import Supplier from '../models/Supplier.js';
+import WholesaleBuyer from '../models/WholesaleBuyer.js';
 import { protect, adminOnly } from '../middleware/auth.js';
 import { uploadImageBuffer } from '../config/cloudinary.js';
 import { slugify } from '../utils/slugify.js';
@@ -67,6 +73,142 @@ router.get('/stats', async (_req, res, next) => {
   }
 });
 
+// Admin Alerts (Order confirmations & Low-stock notifications)
+router.get('/alerts', async (_req, res, next) => {
+  try {
+    const [alerts, unreadCount] = await Promise.all([
+      AdminAlert.find().sort({ createdAt: -1 }).limit(50),
+      AdminAlert.countDocuments({ isRead: false }),
+    ]);
+    res.json({ alerts, unreadCount });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.put('/alerts/read-all', async (_req, res, next) => {
+  try {
+    await AdminAlert.updateMany({ isRead: false }, { isRead: true });
+    res.json({ message: 'All alerts marked as read' });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.put('/alerts/:id/read', async (req, res, next) => {
+  try {
+    const alert = await AdminAlert.findByIdAndUpdate(
+      req.params.id,
+      { isRead: true },
+      { new: true }
+    );
+    if (!alert) return res.status(404).json({ message: 'Alert not found' });
+    res.json({ alert });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Data counts & Bulk Delete (Delete Data section)
+router.get('/data-counts', async (_req, res, next) => {
+  try {
+    const [
+      products,
+      categories,
+      orders,
+      crmCustomers,
+      invoices,
+      purchaseOrders,
+      suppliers,
+      wholesaleBuyers,
+      reviews,
+      alerts,
+    ] = await Promise.all([
+      Product.countDocuments(),
+      Category.countDocuments(),
+      Order.countDocuments(),
+      CrmCustomer.countDocuments(),
+      Invoice.countDocuments(),
+      PurchaseOrder.countDocuments(),
+      Supplier.countDocuments(),
+      WholesaleBuyer.countDocuments(),
+      Review.countDocuments(),
+      AdminAlert.countDocuments(),
+    ]);
+    res.json({
+      counts: {
+        products,
+        categories,
+        orders,
+        crm: crmCustomers,
+        erp: invoices + purchaseOrders + suppliers + wholesaleBuyers,
+        reviews,
+        alerts,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/bulk-delete', async (req, res, next) => {
+  try {
+    const targets = Array.isArray(req.body?.targets) ? req.body.targets : [];
+    const productIds = Array.isArray(req.body?.productIds) ? req.body.productIds : [];
+    const categoryIds = Array.isArray(req.body?.categoryIds) ? req.body.categoryIds : [];
+    const deleted = {};
+
+    if (productIds.length > 0) {
+      const r = await Product.deleteMany({ _id: { $in: productIds } });
+      deleted.products = r.deletedCount || 0;
+    } else if (targets.includes('products')) {
+      const r = await Product.deleteMany({});
+      deleted.products = r.deletedCount || 0;
+    }
+
+    if (categoryIds.length > 0) {
+      const r = await Category.deleteMany({ _id: { $in: categoryIds } });
+      deleted.categories = r.deletedCount || 0;
+    } else if (targets.includes('categories')) {
+      const r = await Category.deleteMany({});
+      deleted.categories = r.deletedCount || 0;
+    }
+    if (targets.includes('orders')) {
+      const r = await Order.deleteMany({});
+      deleted.orders = r.deletedCount || 0;
+    }
+    if (targets.includes('crm')) {
+      const r = await CrmCustomer.deleteMany({});
+      deleted.crm = r.deletedCount || 0;
+    }
+    if (targets.includes('erp')) {
+      const [inv, po, sup, wb] = await Promise.all([
+        Invoice.deleteMany({}),
+        PurchaseOrder.deleteMany({}),
+        Supplier.deleteMany({}),
+        WholesaleBuyer.deleteMany({}),
+      ]);
+      deleted.erp =
+        (inv.deletedCount || 0) +
+        (po.deletedCount || 0) +
+        (sup.deletedCount || 0) +
+        (wb.deletedCount || 0);
+    }
+    if (targets.includes('reviews')) {
+      const r = await Review.deleteMany({});
+      deleted.reviews = r.deletedCount || 0;
+    }
+    if (targets.includes('alerts')) {
+      const r = await AdminAlert.deleteMany({});
+      deleted.alerts = r.deletedCount || 0;
+    }
+
+    res.json({ message: 'Selected data deleted successfully', deleted });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Image upload
 router.post('/upload', upload.single('image'), async (req, res, next) => {
   try {
@@ -100,12 +242,60 @@ router.get('/products', async (_req, res, next) => {
   }
 });
 
+async function syncProductLowStockAlerts(product) {
+  const THRESHOLD = 5;
+  if (!product.isActive) return;
+  if (product.sizes && product.sizes.length > 0) {
+    for (const s of product.sizes) {
+      if (s.stock <= THRESHOLD) {
+        const exists = await AdminAlert.findOne({
+          type: 'low_stock',
+          productId: product._id,
+          size: s.size,
+          isRead: false,
+        });
+        if (!exists) {
+          await AdminAlert.create({
+            type: 'low_stock',
+            title: `Low Stock: ${product.name} (${s.size})`,
+            message:
+              s.stock === 0
+                ? `${product.name} — Size ${s.size} is OUT OF STOCK (0 left).`
+                : `${product.name} — Size ${s.size} has only ${s.stock} left.`,
+            productId: product._id,
+            productName: product.name,
+            size: s.size,
+            remainingStock: s.stock,
+          });
+        }
+      }
+    }
+  } else if (product.stock <= THRESHOLD) {
+    const exists = await AdminAlert.findOne({
+      type: 'low_stock',
+      productId: product._id,
+      isRead: false,
+    });
+    if (!exists) {
+      await AdminAlert.create({
+        type: 'low_stock',
+        title: `Low Stock: ${product.name}`,
+        message: `${product.name} has only ${product.stock} left in stock.`,
+        productId: product._id,
+        productName: product.name,
+        remainingStock: product.stock,
+      });
+    }
+  }
+}
+
 router.post('/products', async (req, res, next) => {
   try {
     const data = { ...req.body };
     if (!data.slug && data.name) data.slug = `${slugify(data.name)}-${Date.now().toString(36)}`;
     if (!data.sku) data.sku = `LXM-${Date.now().toString(36).toUpperCase()}`;
     const product = await Product.create(data);
+    await syncProductLowStockAlerts(product);
     res.status(201).json({ product });
   } catch (err) {
     next(err);
@@ -118,6 +308,7 @@ router.put('/products/:id', async (req, res, next) => {
     if (!product) return res.status(404).json({ message: 'Product not found' });
     Object.assign(product, req.body);
     await product.save();
+    await syncProductLowStockAlerts(product);
     res.json({ product });
   } catch (err) {
     next(err);
@@ -241,6 +432,21 @@ router.put('/orders/:id/status', async (req, res, next) => {
     if (paymentStatus) order.paymentStatus = paymentStatus;
 
     await order.save();
+    if (orderStatus === 'Payment Confirmed') {
+      const exists = await AdminAlert.findOne({
+        type: 'order_confirmed',
+        orderId: order._id,
+      });
+      if (!exists) {
+        await AdminAlert.create({
+          type: 'order_confirmed',
+          title: `Order Confirmed: #${order.orderNumber}`,
+          message: `Order #${order.orderNumber} for ${order.customerInfo?.name || 'Customer'} confirmed — ₹${order.totalAmount.toLocaleString('en-IN')}.`,
+          orderId: order._id,
+          orderNumber: order.orderNumber,
+        });
+      }
+    }
     res.json({ order });
   } catch (err) {
     next(err);

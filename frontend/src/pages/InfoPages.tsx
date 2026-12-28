@@ -61,7 +61,7 @@ export function ContactPage() {
   });
   const s = data?.settings;
   const whatsappLink = buildWhatsAppLink(
-    s?.whatsappNumber || '919876543210',
+    s?.whatsappNumber || '919150312075',
     'Namaste LAXMI Concierge! I would like assistance.'
   );
 
@@ -84,16 +84,16 @@ export function ContactPage() {
             <h2 className="font-serif-editorial text-2xl">Flagship Boutique</h2>
             <p className="text-sm text-[#24201E]/75">
               {s?.storeAddress ||
-                '42 Heritage Silk Arcade, Jayanagar 4th Block, Bengaluru, Karnataka 560011'}
+                '18E Ramana Complex, Sirupooluvapatti Pirivu, 15 - Velampalayam, Tirupur - 641652'}
             </p>
           </div>
           <div className="rounded-3xl border border-[#E8E4DE] bg-white p-7 space-y-3">
             <Phone className="h-6 w-6 text-[#671F32]" />
             <h2 className="font-serif-editorial text-2xl">Call or Email</h2>
-            <p className="text-sm text-[#24201E]/75">{s?.supportPhone || '+91 98765 43210'}</p>
+            <p className="text-sm text-[#24201E]/75">{s?.supportPhone || '+91 91503 12075'}</p>
             <p className="text-sm text-[#24201E]/75 flex items-center gap-1.5">
               <Mail className="h-4 w-4 text-[#C5A46D]" />
-              {s?.supportEmail || 'concierge@laxmisilks.com'}
+              {s?.supportEmail || 'onlykumeshkumar@gmail.com'}
             </p>
           </div>
           <div className="rounded-3xl border border-[#E8E4DE] bg-[#3F1525] text-white p-7 space-y-4">

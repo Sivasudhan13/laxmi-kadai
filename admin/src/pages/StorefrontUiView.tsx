@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Upload, Plus, Trash2, Check, Image as ImageIcon, Layout, Menu } from 'lucide-react';
 import { adminFetch } from '../lib/api';
+import { uploadCompressedImage } from '../lib/imageUpload';
 
 interface HeroSlide {
   image: string;
@@ -69,6 +70,7 @@ export function StorefrontUiView() {
   const categoryShape = String(current.categoryShape || 'circle');
 
   const [uploadingIdx, setUploadingIdx] = useState<number | null>(null);
+  const [uploadStatus, setUploadStatus] = useState('');
   const [uploadError, setUploadError] = useState('');
   const [selectedCatId, setSelectedCatId] = useState('');
   const [catShowSizes, setCatShowSizes] = useState(true);
@@ -115,15 +117,13 @@ export function StorefrontUiView() {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploadingIdx(idx);
+    setUploadStatus('Compressing...');
     setUploadError('');
     try {
-      const fd = new FormData();
-      fd.append('image', file);
-      const res = await adminFetch<{ url: string }>('/api/admin/upload', {
-        method: 'POST',
-        body: fd,
-      });
-      const resolvedUrl = resolveMediaUrl(res.url);
+      const uploadedUrl = await uploadCompressedImage(file, (info) =>
+        setUploadStatus(info.statusText)
+      );
+      const resolvedUrl = resolveMediaUrl(uploadedUrl);
       const next = [...heroSlides];
       next[idx] = { ...next[idx], image: resolvedUrl };
       updateDraft({ heroSlides: next });
@@ -132,6 +132,7 @@ export function StorefrontUiView() {
       setUploadError(err instanceof Error ? err.message : 'Image upload failed');
     } finally {
       setUploadingIdx(null);
+      setUploadStatus('');
       e.target.value = '';
     }
   };
@@ -267,7 +268,7 @@ export function StorefrontUiView() {
                   />
                   <label className="cursor-pointer rounded-xl border border-[#E8E4DE] bg-white px-3 py-2 flex items-center gap-1 hover:bg-[#F1ECE3]">
                     <Upload className="h-3.5 w-3.5" />
-                    <span>{uploadingIdx === idx ? 'Uploading...' : 'Upload'}</span>
+                    <span>{uploadingIdx === idx ? uploadStatus || 'Uploading...' : 'Upload'}</span>
                     <input
                       type="file"
                       accept="image/*"

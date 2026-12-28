@@ -7,6 +7,6 @@ export function formatINR(amount: number): string {
 }
 
 export function buildWhatsAppLink(phone: string, message: string): string {
-  const cleaned = (phone || '919876543210').replace(/[^0-9]/g, '');
+  const cleaned = (phone || '919150312075').replace(/[^0-9]/g, '');
   return `https://wa.me/${cleaned}?text=${encodeURIComponent(message)}`;
 }

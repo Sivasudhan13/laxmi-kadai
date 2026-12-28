@@ -17,8 +17,8 @@ export function CartDrawer() {
     queryFn: () => apiFetch<{ settings: StoreSettings }>('/api/settings'),
   });
 
-  const freeThreshold = settingsData?.settings?.freeShippingThreshold ?? 2999;
-  const standardShipping = settingsData?.settings?.standardShippingCharge ?? 149;
+  const tnRate = settingsData?.settings?.tnShippingPerKg ?? 70;
+  const otherRate = settingsData?.settings?.otherShippingPerKg ?? 120;
 
   useEffect(() => {
     if (!isCartOpen || cart.length === 0) return;
@@ -40,10 +40,12 @@ export function CartDrawer() {
   }, [isCartOpen]);
 
   const subtotal = cart.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
-  const shipping = subtotal === 0 || subtotal >= freeThreshold ? 0 : standardShipping;
+  const totalWeightKg = Math.round(
+    cart.reduce((sum, item) => sum + (item.product.weightKg || 0.5) * item.quantity, 0) * 100
+  ) / 100;
+  const billableKg = subtotal === 0 ? 0 : Math.max(1, Math.ceil(totalWeightKg));
+  const shipping = subtotal === 0 ? 0 : billableKg * tnRate;
   const total = subtotal + shipping;
-  const remainingForFree = Math.max(0, freeThreshold - subtotal);
-  const progressPct = Math.min(100, (subtotal / freeThreshold) * 100);
 
   const cartWhatsappMessage = [
     '*SHOPPING BAG INQUIRY — LAXMI Silks & Readymades*',
@@ -54,12 +56,13 @@ export function CartDrawer() {
     }),
     '',
     `Subtotal: ${formatINR(subtotal)}`,
-    `Shipping: ${shipping === 0 ? 'Complimentary' : formatINR(shipping)}`,
+    `Est. Weight: ${totalWeightKg} kg (${billableKg} kg billable)`,
+    `Shipping (from ₹${tnRate}/kg TN · ₹${otherRate}/kg Others): ${formatINR(shipping)}`,
     `*Estimated Total: ${formatINR(total)}*`,
   ].join('\n');
 
   const ownerWhatsappUrl = buildWhatsAppLink(
-    settingsData?.settings?.whatsappNumber || '919876543210',
+    settingsData?.settings?.whatsappNumber || '919150312075',
     cartWhatsappMessage
   );
 
@@ -97,21 +100,12 @@ export function CartDrawer() {
               </button>
             </div>
 
-            {/* Free Shipping Progress */}
+            {/* KG Shipping Info */}
             {cart.length > 0 && (
               <div className="bg-[#F1ECE3] px-6 py-3 border-b border-[#E8E4DE]">
-                <p className="text-xs text-[#24201E]/80">
-                  {remainingForFree === 0
-                    ? 'You have unlocked complimentary insured shipping.'
-                    : `Add ${formatINR(remainingForFree)} more for complimentary shipping.`}
+                <p className="text-xs text-[#24201E]/85">
+                  Weight: <span className="font-semibold">{totalWeightKg} kg</span> ({billableKg} kg billable) · TN ₹{tnRate}/kg · Other States ₹{otherRate}/kg
                 </p>
-                <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-[#E8E4DE]">
-                  <motion.div
-                    initial={{ width: 0 }}
-                    animate={{ width: `${progressPct}%` }}
-                    className="h-full bg-[#671F32]"
-                  />
-                </div>
               </div>
             )}
 

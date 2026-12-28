@@ -36,6 +36,7 @@ export interface ProductColor {
 export interface ProductSize {
   size: string;
   stock: number;
+  colors?: string[];
 }
 
 export interface Product {
@@ -54,6 +55,7 @@ export interface Product {
   images: ProductImage[];
   colors: ProductColor[];
   sizes: ProductSize[];
+  weightKg?: number;
   stock: number;
   isActive: boolean;
   isNewArrival: boolean;
@@ -99,6 +101,7 @@ export interface CartItem {
     discountPercent: number;
     image: string;
     stock: number;
+    weightKg?: number;
     category?: { name: string; slug: string };
   };
   quantity: number;
@@ -146,9 +149,12 @@ export interface StoreSettings {
   storeAddress: string;
   instagramUrl: string;
   facebookUrl: string;
+  youtubeUrl?: string;
   codEnabled: boolean;
   freeShippingThreshold: number;
   standardShippingCharge: number;
+  tnShippingPerKg?: number;
+  otherShippingPerKg?: number;
   productCardShape?: CardShape;
   categoryShape?: CategoryShape;
   heroSlides?: HeroSlide[];

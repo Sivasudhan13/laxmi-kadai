@@ -50,18 +50,27 @@ export function CheckoutPage() {
           selectedColor: i.selectedColor,
           selectedSize: i.selectedSize,
         })),
+        state: shippingAddress.state,
       }),
     })
       .then((res) => {
         if (res.items) setCart(res.items);
       })
       .catch(() => {});
-  }, []);
+  }, [shippingAddress.state]);
 
   const subtotal = cart.reduce((sum, i) => sum + i.product.price * i.quantity, 0);
-  const freeThreshold = settings?.freeShippingThreshold ?? 2999;
-  const standardCharge = settings?.standardShippingCharge ?? 149;
-  const shippingCharge = subtotal === 0 || subtotal >= freeThreshold ? 0 : standardCharge;
+  const totalWeightKg =
+    Math.round(
+      cart.reduce((sum, i) => sum + (i.product.weightKg || 0.5) * i.quantity, 0) * 100
+    ) / 100;
+  const billableKg = subtotal === 0 ? 0 : Math.max(1, Math.ceil(totalWeightKg));
+  const tnRate = settings?.tnShippingPerKg ?? 70;
+  const otherRate = settings?.otherShippingPerKg ?? 120;
+  const isTamilNadu =
+    !shippingAddress.state.trim() || /tamil\s*nadu|^tn$/i.test(shippingAddress.state.trim());
+  const ratePerKg = isTamilNadu ? tnRate : otherRate;
+  const shippingCharge = subtotal === 0 ? 0 : billableKg * ratePerKg;
   const totalAmount = subtotal + shippingCharge;
 
   if (cart.length === 0) {
@@ -447,8 +456,13 @@ export function CheckoutPage() {
                 <span>{formatINR(subtotal)}</span>
               </div>
               <div className="flex justify-between text-[#111111]/75">
-                <span>Shipping</span>
-                <span>{shippingCharge === 0 ? 'Free' : formatINR(shippingCharge)}</span>
+                <div>
+                  <div>Shipping ({billableKg} kg × {formatINR(ratePerKg)}/kg)</div>
+                  <div className="text-[11px] text-[#111111]/55">
+                    {isTamilNadu ? 'Tamil Nadu Rate (₹70/kg)' : 'Other States Rate (₹120/kg)'} · Total weight {totalWeightKg} kg
+                  </div>
+                </div>
+                <span className="shrink-0">{formatINR(shippingCharge)}</span>
               </div>
               <div className="flex justify-between pt-3 border-t border-[#EAEAEA] text-lg font-semibold text-[#111111]">
                 <span>Total</span>

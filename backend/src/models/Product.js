@@ -13,6 +13,7 @@ const sizeVariantSchema = new mongoose.Schema(
   {
     size: { type: String, required: true, trim: true },
     stock: { type: Number, required: true, min: 0, default: 0 },
+    colors: [{ type: String, trim: true }],
   },
   { _id: false }
 );
@@ -42,6 +43,7 @@ const productSchema = new mongoose.Schema(
     images: { type: [imageSchema], validate: [(v) => v.length > 0, 'At least one image is required'] },
     colors: [colorVariantSchema],
     sizes: [sizeVariantSchema],
+    weightKg: { type: Number, default: 0.5, min: 0.05 },
     stock: { type: Number, required: true, min: 0, default: 0 },
     isActive: { type: Boolean, default: true },
     isNewArrival: { type: Boolean, default: false },

@@ -199,18 +199,42 @@ export function ProductCard({ product, isBestSeller = false }: ProductCardProps)
           </div>
 
           {product.colors && product.colors.length > 0 && (
-            <div className="flex items-center gap-1">
-              {product.colors.slice(0, 3).map((c) => (
+            <div className="flex items-center gap-1" title={product.colors.map((c) => c.name).join(', ')}>
+              {product.colors.slice(0, 4).map((c) => (
                 <span
                   key={c.name}
                   title={c.name}
                   style={{ backgroundColor: c.hex }}
-                  className="h-2 w-2 rounded-full border border-black/20"
+                  className="h-2.5 w-2.5 rounded-full border border-black/20"
                 />
               ))}
+              {product.colors.length > 4 && (
+                <span className="text-[9px] text-[#111111]/60">+{product.colors.length - 4}</span>
+              )}
             </div>
           )}
         </div>
+
+        {product.sizes && product.sizes.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1 pt-0.5">
+            {product.sizes
+              .filter((s) => s.stock > 0)
+              .slice(0, 6)
+              .map((s) => (
+                <span
+                  key={s.size}
+                  className="rounded border border-[#EAEAEA] bg-[#FAF8F3] px-1 py-0.2 text-[9px] text-[#111111]/70"
+                >
+                  {s.size.replace(' (6.2m)', '')}
+                </span>
+              ))}
+            {product.sizes.filter((s) => s.stock > 0).length > 6 && (
+              <span className="text-[9px] text-[#111111]/55">
+                +{product.sizes.filter((s) => s.stock > 0).length - 6}
+              </span>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
