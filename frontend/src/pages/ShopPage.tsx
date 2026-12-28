@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { formatINR } from '../lib/format';
-import type { Category, Product } from '../types';
+import type { Category, Product, StoreSettings } from '../types';
 import { ProductCard } from '../components/ProductCard';
 import { ProductSkeleton } from '../components/animations/MotionPrimitives';
 import { SEO } from '../components/SEO';
@@ -67,6 +67,16 @@ export function ShopPage() {
     queryKey: ['product-filter-meta'],
     queryFn: () => apiFetch<FilterMeta>('/api/products/filters'),
   });
+
+  const { data: settingsData } = useQuery({
+    queryKey: ['store-settings'],
+    queryFn: () => apiFetch<{ settings: StoreSettings }>('/api/settings'),
+    staleTime: 1000 * 60 * 2,
+  });
+  const enableSizeS = Boolean(settingsData?.settings?.enableSizeS);
+  const visibleFilterSizes = (metaData?.sizes || []).filter(
+    (s) => enableSizeS || s.toUpperCase() !== 'S'
+  );
 
   const { data: prodData, isLoading } = useQuery({
     queryKey: ['shop-products', queryString],
@@ -180,13 +190,13 @@ export function ShopPage() {
       )}
 
       {/* Size */}
-      {metaData?.sizes && metaData.sizes.length > 0 && (
+      {visibleFilterSizes.length > 0 && (
         <div>
           <h3 className="text-xs uppercase tracking-[0.22em] text-[#671F32] font-semibold mb-3">
             Size
           </h3>
           <div className="flex flex-wrap gap-2">
-            {metaData.sizes.map((s) => {
+            {visibleFilterSizes.map((s) => {
               const active = size === s;
               return (
                 <button

@@ -36,7 +36,6 @@ const FALLBACK_NAV: NavItem[] = [
   { label: 'Home', url: '/', showSizeDropdown: false },
   { label: 'New Arrivals', url: '/shop?isNewArrival=true', showSizeDropdown: false },
   { label: 'Best Seller', url: '/shop?sort=popularity', showSizeDropdown: false },
-  { label: 'Silk Sarees', categorySlug: 'silk-sarees', url: '/shop?category=silk-sarees', showSizeDropdown: false },
   { label: 'Two-Piece Set', categorySlug: 'two-piece-set', url: '/shop?category=two-piece-set', showSizeDropdown: true },
   { label: 'Three-Piece Set', categorySlug: 'three-piece-set', url: '/shop?category=three-piece-set', showSizeDropdown: true },
   { label: 'Kurtis', categorySlug: 'kurtis', url: '/shop?category=kurtis', showSizeDropdown: true },
@@ -57,6 +56,8 @@ export function Navbar() {
     staleTime: 1000 * 60 * 2,
   });
 
+  const enableSizeS = Boolean(settingsData?.settings?.enableSizeS);
+  const visibleSizes = enableSizeS ? SIZE_OPTIONS : SIZE_OPTIONS.filter((sz) => sz !== 'S');
   const navItems =
     settingsData?.settings?.navItems && settingsData.settings.navItems.length > 0
       ? settingsData.settings.navItems
@@ -157,7 +158,7 @@ export function Navbar() {
                             Shop by Size
                           </div>
                           <div className="grid grid-cols-2 gap-1.5 pt-1">
-                            {SIZE_OPTIONS.map((sz) => (
+                            {visibleSizes.map((sz) => (
                               <Link
                                 key={sz}
                                 to={`/shop?category=${slug}&size=${sz}`}
@@ -182,7 +183,7 @@ export function Navbar() {
                           Shop by Size
                         </div>
                         <div className="grid grid-cols-3 gap-1 p-1">
-                          {SIZE_OPTIONS.map((sz) => (
+                          {visibleSizes.map((sz) => (
                             <Link
                               key={sz}
                               to={`/shop?category=${slug}&size=${sz}`}
@@ -347,7 +348,7 @@ export function Navbar() {
                         </div>
                         {hasSizes && mobileExpanded === item.label && (
                           <div className="flex flex-wrap gap-1.5 px-2 pb-2">
-                            {SIZE_OPTIONS.map((sz) => (
+                            {visibleSizes.map((sz) => (
                               <Link
                                 key={sz}
                                 to={`/shop?category=${slug}&size=${sz}`}

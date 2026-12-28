@@ -416,10 +416,21 @@ export function ProductsView() {
     queryFn: () => adminFetch<{ categories: Category[] }>('/api/admin/categories'),
   });
 
+  const { data: settingsData } = useQuery({
+    queryKey: ['public-settings'],
+    queryFn: () => adminFetch<{ settings: { enableSizeS?: boolean } }>('/api/settings'),
+  });
+
+  const enableSizeS = Boolean(settingsData?.settings?.enableSizeS);
+  const visibleApparelSizes = ALL_APPAREL_SIZES.filter((sz) => enableSizeS || sz !== 'S');
+
   const computedTotalStock =
     sizeMode === 'saree'
       ? Number(form.stock) || 0
-      : Object.values(sizeStocks).reduce((sum, val) => sum + (Number(val) || 0), 0);
+      : visibleApparelSizes.reduce(
+          (sum, sz) => sum + (sizeStocks[sz] !== undefined ? Number(sizeStocks[sz]) || 0 : 0),
+          0
+        );
 
   const saveMut = useMutation({
     mutationFn: () => {
@@ -432,7 +443,7 @@ export function ProductsView() {
                 colors: sizeColors['Free Size (6.2m)'] || colors.map((c) => c.name),
               },
             ]
-          : ALL_APPAREL_SIZES.filter((sz) => sizeStocks[sz] !== undefined).map((sz) => ({
+          : visibleApparelSizes.filter((sz) => sizeStocks[sz] !== undefined).map((sz) => ({
               size: sz,
               stock: Math.max(0, Number(sizeStocks[sz]) || 0),
               colors:
@@ -748,7 +759,7 @@ export function ProductsView() {
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                {ALL_APPAREL_SIZES.map((sz) => {
+                {visibleApparelSizes.map((sz) => {
                   const enabled = sizeStocks[sz] !== undefined;
                   const pickedColors = sizeColors[sz] || [];
                   return (
@@ -1801,6 +1812,17 @@ export function SettingsView() {
               className="accent-[#671F32]"
             />
             Enable Cash on Delivery (COD)
+          </label>
+          <label className="flex items-center gap-2.5 text-sm pt-2 border-t border-[#E8E4DE]">
+            <input
+              type="checkbox"
+              checked={Boolean(current.enableSizeS)}
+              onChange={(e) => setForm({ ...current, enableSizeS: e.target.checked })}
+              className="h-4 w-4 accent-[#671F32]"
+            />
+            <span className="font-medium text-[#671F32]">
+              Enable &ldquo;S&rdquo; Size (Show S size in Product Upload &amp; Customer Storefront)
+            </span>
           </label>
         </div>
 

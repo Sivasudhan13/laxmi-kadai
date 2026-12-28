@@ -151,6 +151,7 @@ export interface StoreSettings {
   facebookUrl: string;
   youtubeUrl?: string;
   codEnabled: boolean;
+  enableSizeS?: boolean;
   freeShippingThreshold: number;
   standardShippingCharge: number;
   tnShippingPerKg?: number;

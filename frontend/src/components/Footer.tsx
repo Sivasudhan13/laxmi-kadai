@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Instagram, Facebook, Youtube, MapPin, Phone, Mail, MessageCircle } from 'lucide-react';
+import { Instagram, Facebook, Youtube, MapPin, Phone, Mail, MessageCircle, Globe } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { buildWhatsAppLink } from '../lib/format';
 import type { StoreSettings } from '../types';
@@ -17,6 +17,14 @@ export function Footer() {
     s?.whatsappNumber || '919150312075',
     'Namaste LAXMI Silks & Readymades! I have a question.'
   );
+  const internationalWhatsappLink = buildWhatsAppLink(
+    s?.whatsappNumber || '919150312075',
+    'Namaste LAXMI! I am ordering from outside India and would like assistance with international shipping.'
+  );
+  const instagramHref =
+    s?.instagramUrl && !/laxmisilks/i.test(s.instagramUrl)
+      ? s.instagramUrl
+      : 'https://www.instagram.com/laxmi_silks_tirupur_?avpt=eDFnaXFvY24zeTlj';
 
   return (
     <footer className="bg-[#111111] text-white border-t border-[#222222]">
@@ -88,27 +96,37 @@ export function Footer() {
             <ul className="space-y-2.5 text-sm text-white/75">
               <li>
                 <Link to="/shop?category=silk-sarees" className="hover:text-white transition-colors">
-                  Silk Sarees
+                  Saree
                 </Link>
               </li>
               <li>
-                <Link to="/shop?category=designer-sarees" className="hover:text-white transition-colors">
-                  Designer Sarees
+                <Link to="/shop?category=salwar-suits" className="hover:text-white transition-colors">
+                  Unstitched Salwar Material
                 </Link>
               </li>
               <li>
-                <Link to="/shop?category=kurtis" className="hover:text-white transition-colors">
-                  Kurtis
+                <Link to="/shop?category=three-piece-set" className="hover:text-white transition-colors">
+                  3 Piece Set
                 </Link>
               </li>
               <li>
-                <Link to="/shop?category=wedding-collection" className="hover:text-white transition-colors">
-                  Wedding Collection
+                <Link to="/shop?category=two-piece-set" className="hover:text-white transition-colors">
+                  2 Piece Set
                 </Link>
               </li>
               <li>
-                <Link to="/shop?isNewArrival=true" className="hover:text-white transition-colors">
-                  New Arrivals
+                <Link to="/shop?category=coord-sets" className="hover:text-white transition-colors">
+                  Coord Set
+                </Link>
+              </li>
+              <li>
+                <Link to="/shop?category=maxi-nighties" className="hover:text-white transition-colors">
+                  Nighty
+                </Link>
+              </li>
+              <li>
+                <Link to="/shop" className="hover:text-white transition-colors">
+                  All Women Collection
                 </Link>
               </li>
             </ul>
@@ -127,16 +145,6 @@ export function Footer() {
               <li>
                 <Link to="/track-order" className="hover:text-white transition-colors">
                   Track Your Order
-                </Link>
-              </li>
-              <li>
-                <Link to="/policies/shipping" className="hover:text-white transition-colors">
-                  Shipping Policy
-                </Link>
-              </li>
-              <li>
-                <Link to="/policies/returns" className="hover:text-white transition-colors">
-                  Return &amp; Refund Policy
                 </Link>
               </li>
               <li>
@@ -182,7 +190,42 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="mt-12 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-white/55">
+        {/* International Orders DM Section */}
+        <div className="mt-10 rounded-2xl border border-white/15 bg-white/5 px-5 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="flex items-start sm:items-center gap-3">
+            <Globe className="h-5 w-5 text-[#C5A46D] shrink-0 mt-0.5 sm:mt-0" />
+            <div>
+              <div className="text-xs uppercase tracking-[0.16em] text-[#C5A46D] font-semibold">
+                International Orders (Outside India)
+              </div>
+              <p className="text-xs text-white/75 mt-0.5">
+                Ordering from another country? DM us directly for worldwide shipping &amp; custom assistance.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <a
+              href={internationalWhatsappLink}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#C5A46D] px-4 py-2 text-xs font-semibold text-[#111111] hover:bg-white transition-colors"
+            >
+              <MessageCircle className="h-3.5 w-3.5" />
+              <span>DM on WhatsApp</span>
+            </a>
+            <a
+              href={instagramHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/25 px-4 py-2 text-xs font-medium text-white hover:border-[#C5A46D] hover:text-[#C5A46D] transition-colors"
+            >
+              <Instagram className="h-3.5 w-3.5" />
+              <span>DM on Instagram</span>
+            </a>
+          </div>
+        </div>
+
+        <div className="mt-8 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-white/55">
           <p>&copy; {new Date().getFullYear()} LAXMI Silks &amp; Readymades. All rights reserved.</p>
           <div className="flex flex-wrap items-center gap-5">
             <Link to="/policies/privacy" className="hover:text-white transition-colors">

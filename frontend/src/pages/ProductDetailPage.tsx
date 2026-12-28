@@ -73,18 +73,26 @@ export function ProductDetailPage() {
     queryFn: () => apiFetch<{ settings: StoreSettings }>('/api/settings'),
   });
 
+  const enableSizeS = Boolean(settingsData?.settings?.enableSizeS);
+  const visibleSizes = (product?.sizes || []).filter(
+    (s) => enableSizeS || s.size.toUpperCase() !== 'S'
+  );
+
   useEffect(() => {
     if (product) {
       setActiveImg(0);
       setQuantity(1);
       setValidationError('');
       setSelectedColor(product.colors?.[0]?.name || '');
+      const allowedSizes = (product.sizes || []).filter(
+        (s) => enableSizeS || s.size.toUpperCase() !== 'S'
+      );
       const firstAvail =
-        product.sizes?.find((s) => s.stock > 0)?.size || product.sizes?.[0]?.size || '';
+        allowedSizes.find((s) => s.stock > 0)?.size || allowedSizes[0]?.size || '';
       setSelectedSize(firstAvail);
       addRecentlyViewed(product);
     }
-  }, [product?._id]);
+  }, [product?._id, enableSizeS]);
 
   const reviewMutation = useMutation({
     mutationFn: () =>
@@ -403,7 +411,7 @@ export function ProductDetailPage() {
             )}
 
             {/* Size Selector */}
-            {product.sizes?.length > 0 && (
+            {visibleSizes.length > 0 && (
               <div>
                 <div className="flex items-center justify-between mb-2.5">
                   <span className="text-xs uppercase tracking-[0.18em] text-[#24201E]/65">
@@ -417,7 +425,7 @@ export function ProductDetailPage() {
                   </button>
                 </div>
                 <div className="flex flex-wrap gap-2.5">
-                  {product.sizes.map((s) => (
+                  {visibleSizes.map((s) => (
                     <button
                       key={s.size}
                       disabled={s.stock <= 0}

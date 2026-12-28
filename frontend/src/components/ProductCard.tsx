@@ -31,6 +31,7 @@ export function ProductCard({ product, isBestSeller = false }: ProductCardProps)
     queryFn: () => apiFetch<{ settings: StoreSettings }>('/api/settings'),
     staleTime: 1000 * 60 * 2,
   });
+  const enableSizeS = Boolean(settingsData?.settings?.enableSizeS);
   const shapeClass =
     CARD_SHAPE_CLASSES[settingsData?.settings?.productCardShape || 'rounded'] || 'rounded-lg';
 
@@ -41,8 +42,11 @@ export function ProductCard({ product, isBestSeller = false }: ProductCardProps)
     e.preventDefault();
     e.stopPropagation();
     const defaultColor = product.colors?.[0]?.name || '';
+    const allowedSizes = (product.sizes || []).filter(
+      (s) => enableSizeS || s.size.toUpperCase() !== 'S'
+    );
     const availableSize =
-      product.sizes?.find((s) => s.stock > 0)?.size || product.sizes?.[0]?.size || '';
+      allowedSizes.find((s) => s.stock > 0)?.size || allowedSizes[0]?.size || '';
 
     addToCart({
       productId: product._id,
@@ -218,7 +222,7 @@ export function ProductCard({ product, isBestSeller = false }: ProductCardProps)
         {product.sizes && product.sizes.length > 0 && (
           <div className="flex flex-wrap items-center gap-1 pt-0.5">
             {product.sizes
-              .filter((s) => s.stock > 0)
+              .filter((s) => s.stock > 0 && (enableSizeS || s.size.toUpperCase() !== 'S'))
               .slice(0, 6)
               .map((s) => (
                 <span
@@ -228,9 +232,9 @@ export function ProductCard({ product, isBestSeller = false }: ProductCardProps)
                   {s.size.replace(' (6.2m)', '')}
                 </span>
               ))}
-            {product.sizes.filter((s) => s.stock > 0).length > 6 && (
+            {product.sizes.filter((s) => s.stock > 0 && (enableSizeS || s.size.toUpperCase() !== 'S')).length > 6 && (
               <span className="text-[9px] text-[#111111]/55">
-                +{product.sizes.filter((s) => s.stock > 0).length - 6}
+                +{product.sizes.filter((s) => s.stock > 0 && (enableSizeS || s.size.toUpperCase() !== 'S')).length - 6}
               </span>
             )}
           </div>

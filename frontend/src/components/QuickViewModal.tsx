@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useQuery } from '@tanstack/react-query';
 import { X, ShoppingBag, Heart, ArrowRight } from 'lucide-react';
 import { useStore } from '../store/useStore';
+import { apiFetch } from '../lib/api';
 import { formatINR } from '../lib/format';
+import type { StoreSettings } from '../types';
 
 export function QuickViewModal() {
   const { quickViewProduct, setQuickViewProduct, addToCart, wishlistIds, toggleWishlist } =
@@ -11,16 +14,26 @@ export function QuickViewModal() {
   const [selectedColor, setSelectedColor] = useState('');
   const [selectedSize, setSelectedSize] = useState('');
 
+  const { data: settingsData } = useQuery({
+    queryKey: ['store-settings'],
+    queryFn: () => apiFetch<{ settings: StoreSettings }>('/api/settings'),
+    staleTime: 1000 * 60 * 2,
+  });
+  const enableSizeS = Boolean(settingsData?.settings?.enableSizeS);
+  const visibleSizes = (quickViewProduct?.sizes || []).filter(
+    (s) => enableSizeS || s.size.toUpperCase() !== 'S'
+  );
+
   useEffect(() => {
     if (quickViewProduct) {
       setSelectedColor(quickViewProduct.colors?.[0]?.name || '');
-      const firstAvail =
-        quickViewProduct.sizes?.find((s) => s.stock > 0)?.size ||
-        quickViewProduct.sizes?.[0]?.size ||
-        '';
+      const allowed = (quickViewProduct.sizes || []).filter(
+        (s) => enableSizeS || s.size.toUpperCase() !== 'S'
+      );
+      const firstAvail = allowed.find((s) => s.stock > 0)?.size || allowed[0]?.size || '';
       setSelectedSize(firstAvail);
     }
-  }, [quickViewProduct]);
+  }, [quickViewProduct, enableSizeS]);
 
   const inWishlist = quickViewProduct ? wishlistIds.includes(quickViewProduct._id) : false;
 
@@ -128,13 +141,13 @@ export function QuickViewModal() {
                   </div>
                 )}
 
-                {quickViewProduct.sizes?.length > 0 && (
+                {visibleSizes.length > 0 && (
                   <div>
                     <div className="text-xs uppercase tracking-[0.16em] text-[#24201E]/60 mb-2">
                       Size
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      {quickViewProduct.sizes.map((s) => (
+                      {visibleSizes.map((s) => (
                         <button
                           key={s.size}
                           disabled={s.stock <= 0}
