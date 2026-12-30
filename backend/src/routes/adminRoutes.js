@@ -161,17 +161,21 @@ router.post('/bulk-delete', async (req, res, next) => {
     if (productIds.length > 0) {
       const r = await Product.deleteMany({ _id: { $in: productIds } });
       deleted.products = r.deletedCount || 0;
+      await StoreSettings.updateMany({}, { $set: { skipAutoSeed: true } });
     } else if (targets.includes('products')) {
       const r = await Product.deleteMany({});
       deleted.products = r.deletedCount || 0;
+      await StoreSettings.updateMany({}, { $set: { skipAutoSeed: true } });
     }
 
     if (categoryIds.length > 0) {
       const r = await Category.deleteMany({ _id: { $in: categoryIds } });
       deleted.categories = r.deletedCount || 0;
+      await StoreSettings.updateMany({}, { $set: { skipAutoSeed: true } });
     } else if (targets.includes('categories')) {
       const r = await Category.deleteMany({});
       deleted.categories = r.deletedCount || 0;
+      await StoreSettings.updateMany({}, { $set: { skipAutoSeed: true } });
     }
     if (targets.includes('orders')) {
       const r = await Order.deleteMany({});
@@ -318,6 +322,7 @@ router.put('/products/:id', async (req, res, next) => {
 router.delete('/products/:id', async (req, res, next) => {
   try {
     await Product.findByIdAndDelete(req.params.id);
+    await StoreSettings.updateMany({}, { $set: { skipAutoSeed: true } });
     res.json({ message: 'Product deleted' });
   } catch (err) {
     next(err);

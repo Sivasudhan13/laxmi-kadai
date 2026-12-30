@@ -48,6 +48,7 @@ const storeSettingsSchema = new mongoose.Schema(
     },
     codEnabled: { type: Boolean, default: true },
     enableSizeS: { type: Boolean, default: false },
+    skipAutoSeed: { type: Boolean, default: false },
     freeShippingThreshold: { type: Number, default: 2999 },
     standardShippingCharge: { type: Number, default: 70 },
     tnShippingPerKg: { type: Number, default: 70 },

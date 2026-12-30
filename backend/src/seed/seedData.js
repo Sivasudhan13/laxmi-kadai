@@ -8,8 +8,11 @@ import { ensureExtendedBoutiqueCatalog } from './extendedCatalog.js';
 export { ensureExtendedBoutiqueCatalog };
 
 export async function seedIfEmpty() {
-  const existingCategories = await Category.countDocuments();
-  if (existingCategories > 0) {
+  const [existingCategories, existingSettings] = await Promise.all([
+    Category.countDocuments(),
+    StoreSettings.findOne(),
+  ]);
+  if (existingCategories > 0 || existingSettings?.skipAutoSeed) {
     return;
   }
 
