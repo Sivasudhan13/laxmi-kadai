@@ -423,11 +423,12 @@ export function ProductsView() {
 
   const enableSizeS = Boolean(settingsData?.settings?.enableSizeS);
   const visibleApparelSizes = ALL_APPAREL_SIZES.filter((sz) => enableSizeS || sz !== 'S');
+  const allSizeKeysForForm = [...visibleApparelSizes, 'Material'] as const;
 
   const computedTotalStock =
     sizeMode === 'saree'
       ? Number(form.stock) || 0
-      : visibleApparelSizes.reduce(
+      : allSizeKeysForForm.reduce(
           (sum, sz) => sum + (sizeStocks[sz] !== undefined ? Number(sizeStocks[sz]) || 0 : 0),
           0
         );
@@ -443,7 +444,7 @@ export function ProductsView() {
                 colors: sizeColors['Free Size (6.2m)'] || colors.map((c) => c.name),
               },
             ]
-          : visibleApparelSizes.filter((sz) => sizeStocks[sz] !== undefined).map((sz) => ({
+          : allSizeKeysForForm.filter((sz) => sizeStocks[sz] !== undefined).map((sz) => ({
               size: sz,
               stock: Math.max(0, Number(sizeStocks[sz]) || 0),
               colors:
@@ -847,6 +848,100 @@ export function ProductsView() {
                     </div>
                   );
                 })}
+
+                {/* Material Stock Box (for customers buying material only) */}
+                {(() => {
+                  const sz = 'Material';
+                  const enabled = sizeStocks[sz] !== undefined;
+                  const pickedColors = sizeColors[sz] || [];
+                  return (
+                    <div
+                      key={sz}
+                      className={`rounded-xl border-2 p-2.5 transition-colors ${
+                        enabled
+                          ? 'border-[#C5A46D] bg-[#FFFDF8]'
+                          : 'border-dashed border-[#C5A46D]/60 bg-white/50 opacity-75'
+                      }`}
+                    >
+                      <label className="flex items-center justify-between text-xs font-semibold cursor-pointer text-[#671F32]">
+                        <span>Material Stock</span>
+                        <input
+                          type="checkbox"
+                          checked={enabled}
+                          onChange={(e) => {
+                            setSizeStocks((prev) => {
+                              const next = { ...prev };
+                              if (e.target.checked) next[sz] = 10;
+                              else delete next[sz];
+                              return next;
+                            });
+                            if (e.target.checked && (!sizeColors[sz] || sizeColors[sz].length === 0)) {
+                              setSizeColors((prev) => ({
+                                ...prev,
+                                [sz]: colors.map((c) => c.name),
+                              }));
+                            }
+                          }}
+                          className="accent-[#671F32]"
+                        />
+                      </label>
+                      <div className="text-[10px] text-[#24201E]/55">Unstitched / Material Only</div>
+                      {enabled && (
+                        <>
+                          <input
+                            type="number"
+                            min={0}
+                            value={sizeStocks[sz]}
+                            onChange={(e) =>
+                              setSizeStocks((prev) => ({
+                                ...prev,
+                                [sz]: Math.max(0, Number(e.target.value) || 0),
+                              }))
+                            }
+                            placeholder="Material Qty"
+                            className="mt-1.5 w-full rounded-lg border border-[#E8E4DE] bg-white px-2 py-1 text-xs"
+                          />
+                          {colors.length > 0 && (
+                            <div className="mt-2 flex flex-wrap gap-1">
+                              {colors.map((c) => {
+                                const isPicked = pickedColors.includes(c.name);
+                                return (
+                                  <button
+                                    key={c.name}
+                                    type="button"
+                                    title={`Toggle ${c.name} for Material`}
+                                    onClick={() =>
+                                      setSizeColors((prev) => {
+                                        const cur = prev[sz] || [];
+                                        return {
+                                          ...prev,
+                                          [sz]: cur.includes(c.name)
+                                            ? cur.filter((x) => x !== c.name)
+                                            : [...cur, c.name],
+                                        };
+                                      })
+                                    }
+                                    className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] ${
+                                      isPicked
+                                        ? 'border-[#671F32] bg-[#671F32] text-white'
+                                        : 'border-[#E8E4DE] bg-[#FAF8F3] text-[#24201E]/65'
+                                    }`}
+                                  >
+                                    <span
+                                      style={{ backgroundColor: c.hex }}
+                                      className="h-2 w-2 rounded-full border border-black/15"
+                                    />
+                                    <span className="truncate max-w-[60px]">{c.name}</span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
             )}
           </div>

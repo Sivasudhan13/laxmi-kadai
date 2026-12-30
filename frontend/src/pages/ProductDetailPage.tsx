@@ -410,12 +410,12 @@ export function ProductDetailPage() {
               </div>
             )}
 
-            {/* Size Selector */}
+            {/* Size & Material Selector */}
             {visibleSizes.length > 0 && (
-              <div>
-                <div className="flex items-center justify-between mb-2.5">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
                   <span className="text-xs uppercase tracking-[0.18em] text-[#24201E]/65">
-                    Size: <span className="text-[#24201E] font-semibold">{selectedSize}</span>
+                    Size / Option: <span className="text-[#24201E] font-semibold">{selectedSize}</span>
                   </span>
                   <button
                     onClick={() => setActiveTab('size')}
@@ -424,45 +424,102 @@ export function ProductDetailPage() {
                     Size Guide
                   </button>
                 </div>
+
+                {/* Stitched Sizes */}
                 <div className="flex flex-wrap gap-2.5">
-                  {visibleSizes.map((s) => (
-                    <button
-                      key={s.size}
-                      disabled={s.stock <= 0}
-                      onClick={() => {
-                        setSelectedSize(s.size);
-                        if (s.colors && s.colors.length > 0 && !s.colors.includes(selectedColor)) {
-                          setSelectedColor(s.colors[0]);
-                        }
-                      }}
-                      className={`flex flex-col items-center rounded-2xl border px-4 py-2 text-xs transition-colors min-w-[64px] ${
-                        selectedSize === s.size
-                          ? 'border-[#671F32] bg-[#671F32] text-white'
-                          : s.stock <= 0
-                          ? 'border-[#E8E4DE] bg-[#F6F6F6] text-[#24201E]/35 cursor-not-allowed'
-                          : 'border-[#E8E4DE] bg-white text-[#24201E] hover:border-[#671F32]'
-                      }`}
-                    >
-                      <span className={`font-semibold ${s.stock <= 0 ? 'line-through' : ''}`}>
-                        {s.size}
-                      </span>
-                      <span
-                        className={`text-[10px] mt-0.5 ${
+                  {visibleSizes
+                    .filter((s) => s.size.toLowerCase() !== 'material')
+                    .map((s) => (
+                      <button
+                        key={s.size}
+                        disabled={s.stock <= 0}
+                        onClick={() => {
+                          setSelectedSize(s.size);
+                          if (s.colors && s.colors.length > 0 && !s.colors.includes(selectedColor)) {
+                            setSelectedColor(s.colors[0]);
+                          }
+                        }}
+                        className={`flex flex-col items-center rounded-2xl border px-4 py-2 text-xs transition-colors min-w-[64px] ${
                           selectedSize === s.size
-                            ? 'text-white/85'
+                            ? 'border-[#671F32] bg-[#671F32] text-white'
                             : s.stock <= 0
-                            ? 'text-red-500/75'
-                            : s.stock <= 5
-                            ? 'text-amber-700 font-medium'
-                            : 'text-[#24201E]/55'
+                            ? 'border-[#E8E4DE] bg-[#F6F6F6] text-[#24201E]/35 cursor-not-allowed'
+                            : 'border-[#E8E4DE] bg-white text-[#24201E] hover:border-[#671F32]'
                         }`}
                       >
-                        {s.stock <= 0 ? 'Out of stock' : `${s.stock} left`}
+                        <span className={`font-semibold ${s.stock <= 0 ? 'line-through' : ''}`}>
+                          {s.size}
+                        </span>
+                        <span
+                          className={`text-[10px] mt-0.5 ${
+                            selectedSize === s.size
+                              ? 'text-white/85'
+                              : s.stock <= 0
+                              ? 'text-red-500/75'
+                              : s.stock <= 5
+                              ? 'text-amber-700 font-medium'
+                              : 'text-[#24201E]/55'
+                          }`}
+                        >
+                          {s.stock <= 0 ? 'Out of stock' : `${s.stock} left`}
+                        </span>
+                      </button>
+                    ))}
+                </div>
+
+                {/* Dedicated Material Only Box */}
+                {(() => {
+                  const mat = visibleSizes.find((s) => s.size.toLowerCase() === 'material');
+                  if (!mat) return null;
+                  const isSelected = selectedSize.toLowerCase() === 'material';
+                  return (
+                    <button
+                      type="button"
+                      disabled={mat.stock <= 0}
+                      onClick={() => {
+                        setSelectedSize(mat.size);
+                        if (mat.colors && mat.colors.length > 0 && !mat.colors.includes(selectedColor)) {
+                          setSelectedColor(mat.colors[0]);
+                        }
+                      }}
+                      className={`w-full flex items-center justify-between rounded-2xl border-2 px-4 py-3 text-left transition-all ${
+                        isSelected
+                          ? 'border-[#671F32] bg-[#671F32] text-white shadow-sm'
+                          : mat.stock <= 0
+                          ? 'border-[#E8E4DE] bg-[#F6F6F6] text-[#24201E]/40 cursor-not-allowed'
+                          : 'border-[#C5A46D] bg-[#FFFDF8] text-[#24201E] hover:border-[#671F32]'
+                      }`}
+                    >
+                      <div>
+                        <div className="text-xs font-semibold uppercase tracking-[0.14em]">
+                          Buy Material Only
+                        </div>
+                        <div
+                          className={`text-[11px] mt-0.5 ${
+                            isSelected ? 'text-white/80' : 'text-[#24201E]/60'
+                          }`}
+                        >
+                          Unstitched Dress Material (Custom stitch your own size)
+                        </div>
+                      </div>
+                      <span
+                        className={`rounded-full px-3 py-1 text-[11px] font-semibold shrink-0 ${
+                          isSelected
+                            ? 'bg-white/20 text-white'
+                            : mat.stock <= 0
+                            ? 'bg-red-100 text-red-700'
+                            : mat.stock <= 5
+                            ? 'bg-amber-100 text-amber-800'
+                            : 'bg-[#FAF8F3] text-[#671F32] border border-[#E8E4DE]'
+                        }`}
+                      >
+                        {mat.stock <= 0 ? 'Out of stock' : `${mat.stock} left`}
                       </span>
                     </button>
-                  ))}
-                </div>
-                <p className="mt-2 text-[11px] text-[#24201E]/60">
+                  );
+                })()}
+
+                <p className="text-[11px] text-[#24201E]/60">
                   Weight: {product.weightKg || 0.5} kg · Shipping: ₹{settingsData?.settings?.tnShippingPerKg ?? 70}/kg (Tamil Nadu) · ₹{settingsData?.settings?.otherShippingPerKg ?? 120}/kg (Other States)
                 </p>
               </div>

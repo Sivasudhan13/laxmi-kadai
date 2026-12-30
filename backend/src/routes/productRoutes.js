@@ -26,7 +26,7 @@ router.get('/filters', async (req, res, next) => {
       }
     }
 
-    const SIZE_ORDER = ['S', 'M', 'L', 'XL', 'XXL', 'XXXL', '4XL', '5XL', 'Free Size (6.2m)'];
+    const SIZE_ORDER = ['S', 'M', 'L', 'XL', 'XXL', 'XXXL', '4XL', '5XL', 'Material', 'Free Size (6.2m)'];
     const sortedSizes = Array.from(sizeSet).sort((a, b) => {
       const ia = SIZE_ORDER.indexOf(a);
       const ib = SIZE_ORDER.indexOf(b);
