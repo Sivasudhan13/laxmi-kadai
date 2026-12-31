@@ -402,7 +402,7 @@ export function ProductsView() {
     originalPrice: 14000,
     stock: 10,
     weightKg: 0.5,
-    imageUrls: ['/images/cat-silk-sarees.jpg', '', ''] as [string, string, string],
+    imageUrls: ['/images/cat-silk-sarees.jpg', '', '', ''] as [string, string, string, string],
     isNewArrival: true,
     isActive: true,
   });
@@ -534,7 +534,12 @@ export function ProductsView() {
         setUploadStatus(info.statusText)
       );
       setForm((f) => {
-        const next: [string, string, string] = [...f.imageUrls] as [string, string, string];
+        const next: [string, string, string, string] = [...f.imageUrls] as [
+          string,
+          string,
+          string,
+          string,
+        ];
         next[slotIdx] = resolvedUrl;
         return { ...f, imageUrls: next };
       });
@@ -577,7 +582,7 @@ export function ProductsView() {
               originalPrice: 14000,
               stock: 10,
               weightKg: 0.5,
-              imageUrls: ['/images/cat-silk-sarees.jpg', '', ''],
+              imageUrls: ['/images/cat-silk-sarees.jpg', '', '', ''],
               isNewArrival: true,
               isActive: true,
             });
@@ -678,12 +683,12 @@ export function ProductsView() {
             <div className="sm:col-span-2 rounded-xl border border-[#E8E4DE] bg-[#FAF8F3] p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold uppercase tracking-[0.14em] text-[#671F32]">
-                  Product Photos (Up to 3 Photos — Shown on Storefront)
+                  Product Photos (Up to 4 Photos — Shown on Storefront)
                 </span>
                 {uploadError && <span className="text-xs text-red-700">{uploadError}</span>}
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                {[0, 1, 2].map((slotIdx) => {
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+                {[0, 1, 2, 3].map((slotIdx) => {
                   const url = form.imageUrls[slotIdx] || '';
                   const isBusy = uploading && uploadingSlot === slotIdx;
                   return (
@@ -698,11 +703,9 @@ export function ProductsView() {
                             type="button"
                             onClick={() =>
                               setForm((f) => {
-                                const next: [string, string, string] = [...f.imageUrls] as [
-                                  string,
-                                  string,
-                                  string,
-                                ];
+                                const next: [string, string, string, string] = [
+                                  ...f.imageUrls,
+                                ] as [string, string, string, string];
                                 next[slotIdx] = '';
                                 return { ...f, imageUrls: next };
                               })
@@ -728,11 +731,9 @@ export function ProductsView() {
                           value={url}
                           onChange={(e) =>
                             setForm((f) => {
-                              const next: [string, string, string] = [...f.imageUrls] as [
-                                string,
-                                string,
-                                string,
-                              ];
+                              const next: [string, string, string, string] = [
+                                ...f.imageUrls,
+                              ] as [string, string, string, string];
                               next[slotIdx] = e.target.value;
                               return { ...f, imageUrls: next };
                             })
@@ -1285,6 +1286,7 @@ export function ProductsView() {
                           p.images[0]?.url || '',
                           p.images[1]?.url || '',
                           p.images[2]?.url || '',
+                          p.images[3]?.url || '',
                         ],
                         isNewArrival: p.isNewArrival,
                         isActive: p.isActive,
