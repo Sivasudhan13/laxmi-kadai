@@ -11,6 +11,7 @@ import {
   Users,
   ShoppingBag,
   AlertTriangle,
+  Loader2,
 } from 'lucide-react';
 import { adminFetch, formatINR } from '../lib/api';
 import { uploadCompressedImage } from '../lib/imageUpload';
@@ -401,10 +402,11 @@ export function ProductsView() {
     originalPrice: 14000,
     stock: 10,
     weightKg: 0.5,
-    imageUrl: '/images/cat-silk-sarees.jpg',
+    imageUrls: ['/images/cat-silk-sarees.jpg', '', ''] as [string, string, string],
     isNewArrival: true,
     isActive: true,
   });
+  const [uploadingSlot, setUploadingSlot] = useState<number | null>(null);
 
   const { data: prodData } = useQuery({
     queryKey: ['admin-products'],
@@ -453,6 +455,10 @@ export function ProductsView() {
                   : colors.map((c) => c.name),
             }));
       const totalStock = sizes.reduce((sum, s) => sum + s.stock, 0);
+      const validImages = form.imageUrls
+        .map((u) => u.trim())
+        .filter(Boolean)
+        .map((url, idx) => ({ url, alt: `${form.name} ${idx + 1}` }));
       const payload = {
         name: form.name,
         category: form.category || catData?.categories[0]?._id,
@@ -464,7 +470,10 @@ export function ProductsView() {
         stock: totalStock,
         sizes,
         colors,
-        images: [{ url: form.imageUrl, alt: form.name }],
+        images:
+          validImages.length > 0
+            ? validImages
+            : [{ url: '/images/cat-silk-sarees.jpg', alt: form.name }],
         isNewArrival: form.isNewArrival,
         isActive: form.isActive,
       };
@@ -497,7 +506,7 @@ export function ProductsView() {
         method: 'POST',
         body: JSON.stringify({
           name: newCatName.trim(),
-          image: form.imageUrl || '/images/cat-kurtis.jpg',
+          image: form.imageUrls[0] || '/images/cat-kurtis.jpg',
           isActive: true,
           isFeatured: true,
         }),
@@ -510,21 +519,30 @@ export function ProductsView() {
     },
   });
 
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImageUpload = async (
+    slotIdx: number,
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploading(true);
+    setUploadingSlot(slotIdx);
     setUploadStatus('Compressing...');
     setUploadError('');
     try {
       const resolvedUrl = await uploadCompressedImage(file, (info) =>
         setUploadStatus(info.statusText)
       );
-      setForm((f) => ({ ...f, imageUrl: resolvedUrl }));
+      setForm((f) => {
+        const next: [string, string, string] = [...f.imageUrls] as [string, string, string];
+        next[slotIdx] = resolvedUrl;
+        return { ...f, imageUrls: next };
+      });
     } catch (err) {
       setUploadError(err instanceof Error ? err.message : 'Image upload failed');
     } finally {
       setUploading(false);
+      setUploadingSlot(null);
       setUploadStatus('');
       e.target.value = '';
     }
@@ -559,7 +577,7 @@ export function ProductsView() {
               originalPrice: 14000,
               stock: 10,
               weightKg: 0.5,
-              imageUrl: '/images/cat-silk-sarees.jpg',
+              imageUrls: ['/images/cat-silk-sarees.jpg', '', ''],
               isNewArrival: true,
               isActive: true,
             });
@@ -657,28 +675,85 @@ export function ProductsView() {
                 className="w-full rounded-xl border border-[#E8E4DE] px-4 py-2.5 text-sm"
               />
             </div>
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                {form.imageUrl && (
-                  <img
-                    src={form.imageUrl}
-                    alt="Preview"
-                    className="h-10 w-10 rounded-lg object-cover border border-[#E8E4DE] shrink-0"
-                  />
-                )}
-                <input
-                  placeholder="Image URL"
-                  value={form.imageUrl}
-                  onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
-                  className="flex-1 rounded-xl border border-[#E8E4DE] px-4 py-2.5 text-sm"
-                />
-                <label className="cursor-pointer rounded-xl border border-[#E8E4DE] px-3 py-2.5 text-xs flex items-center gap-1 hover:bg-[#F1ECE3]">
-                  <Upload className="h-3.5 w-3.5" />
-                  <span>{uploading ? uploadStatus || 'Uploading...' : 'Upload'}</span>
-                  <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
-                </label>
+            <div className="sm:col-span-2 rounded-xl border border-[#E8E4DE] bg-[#FAF8F3] p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold uppercase tracking-[0.14em] text-[#671F32]">
+                  Product Photos (Up to 3 Photos — Shown on Storefront)
+                </span>
+                {uploadError && <span className="text-xs text-red-700">{uploadError}</span>}
               </div>
-              {uploadError && <p className="text-xs text-red-700">{uploadError}</p>}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                {[0, 1, 2].map((slotIdx) => {
+                  const url = form.imageUrls[slotIdx] || '';
+                  const isBusy = uploading && uploadingSlot === slotIdx;
+                  return (
+                    <div
+                      key={slotIdx}
+                      className="rounded-xl border border-[#E8E4DE] bg-white p-3 space-y-2"
+                    >
+                      <div className="flex items-center justify-between text-[11px] font-semibold text-[#24201E]/75">
+                        <span>{slotIdx === 0 ? 'Photo 1 (Main)' : `Photo ${slotIdx + 1}`}</span>
+                        {url && slotIdx > 0 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setForm((f) => {
+                                const next: [string, string, string] = [...f.imageUrls] as [
+                                  string,
+                                  string,
+                                  string,
+                                ];
+                                next[slotIdx] = '';
+                                return { ...f, imageUrls: next };
+                              })
+                            }
+                            className="text-red-600 hover:underline text-[10px]"
+                          >
+                            Remove
+                          </button>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {url ? (
+                          <img
+                            src={url}
+                            alt={`Photo ${slotIdx + 1}`}
+                            className="h-12 w-10 rounded-lg object-cover border border-[#E8E4DE] shrink-0"
+                          />
+                        ) : (
+                          <div className="h-12 w-10 rounded-lg border border-dashed border-[#E8E4DE] bg-[#FAF8F3] shrink-0" />
+                        )}
+                        <input
+                          placeholder={`Photo ${slotIdx + 1} URL`}
+                          value={url}
+                          onChange={(e) =>
+                            setForm((f) => {
+                              const next: [string, string, string] = [...f.imageUrls] as [
+                                string,
+                                string,
+                                string,
+                              ];
+                              next[slotIdx] = e.target.value;
+                              return { ...f, imageUrls: next };
+                            })
+                          }
+                          className="min-w-0 flex-1 rounded-lg border border-[#E8E4DE] px-2.5 py-1.5 text-xs"
+                        />
+                      </div>
+                      <label className="cursor-pointer rounded-lg border border-[#E8E4DE] px-3 py-1.5 text-xs flex items-center justify-center gap-1.5 hover:bg-[#F1ECE3]">
+                        <Upload className="h-3.5 w-3.5" />
+                        <span>{isBusy ? uploadStatus || 'Uploading...' : `Upload Photo ${slotIdx + 1}`}</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={(e) => handleImageUpload(slotIdx, e)}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
             <textarea
               placeholder="Description"
@@ -1052,17 +1127,38 @@ export function ProductsView() {
             </label>
           </div>
 
-          <div className="flex gap-3">
+          {saveMut.isError && (
+            <p className="text-xs font-medium text-red-700">
+              {saveMut.error instanceof Error ? saveMut.error.message : 'Failed to save product'}
+            </p>
+          )}
+
+          <div className="flex items-center gap-3">
             <button
               type="submit"
-              className="rounded-full bg-[#671F32] px-6 py-2 text-xs uppercase tracking-[0.16em] text-white"
+              disabled={saveMut.isPending || uploading}
+              className="inline-flex items-center gap-2 rounded-full bg-[#671F32] px-6 py-2.5 text-xs uppercase tracking-[0.16em] text-white disabled:opacity-60 disabled:cursor-not-allowed transition-opacity"
             >
-              {editingId ? 'Update Product' : 'Create Product'}
+              {(saveMut.isPending || uploading) && (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              )}
+              <span>
+                {uploading
+                  ? 'Uploading Photo...'
+                  : saveMut.isPending
+                  ? editingId
+                    ? 'Updating Product...'
+                    : 'Creating Product...'
+                  : editingId
+                  ? 'Update Product'
+                  : 'Create Product'}
+              </span>
             </button>
             <button
               type="button"
+              disabled={saveMut.isPending}
               onClick={() => setShowForm(false)}
-              className="rounded-full border border-[#E8E4DE] px-6 py-2 text-xs uppercase"
+              className="rounded-full border border-[#E8E4DE] px-6 py-2.5 text-xs uppercase disabled:opacity-50"
             >
               Cancel
             </button>
@@ -1185,7 +1281,11 @@ export function ProductsView() {
                         originalPrice: p.originalPrice,
                         stock: p.stock,
                         weightKg: p.weightKg || 0.5,
-                        imageUrl: p.images[0]?.url || '',
+                        imageUrls: [
+                          p.images[0]?.url || '',
+                          p.images[1]?.url || '',
+                          p.images[2]?.url || '',
+                        ],
                         isNewArrival: p.isNewArrival,
                         isActive: p.isActive,
                       });
