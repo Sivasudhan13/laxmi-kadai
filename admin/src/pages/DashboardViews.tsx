@@ -30,7 +30,7 @@ interface Product {
   name: string;
   slug: string;
   sku: string;
-  category: { _id: string; name: string } | string;
+  category: { _id: string; name: string } | string | null;
   description: string;
   fabricDetails: string;
   price: number;
@@ -1194,7 +1194,13 @@ export function ProductsView() {
                   </div>
                 </td>
                 <td className="p-4 text-xs">
-                  {typeof p.category === 'object' ? p.category?.name : ''}
+                  {p.category && typeof p.category === 'object' ? (
+                    p.category.name
+                  ) : !p.category ? (
+                    <span className="text-amber-700 font-medium">No Category</span>
+                  ) : (
+                    ''
+                  )}
                 </td>
                 <td className="p-4 font-semibold">{formatINR(p.price)}</td>
                 <td className="p-4">
@@ -1275,23 +1281,29 @@ export function ProductsView() {
                       );
                       setForm({
                         name: p.name,
-                        category: typeof p.category === 'object' ? p.category._id : p.category,
-                        description: p.description,
+                        category:
+                          (p.category && typeof p.category === 'object'
+                            ? p.category._id
+                            : p.category) ||
+                          catData?.categories?.[0]?._id ||
+                          '',
+                        description: p.description || '',
                         fabricDetails: p.fabricDetails || '',
                         price: p.price,
                         originalPrice: p.originalPrice,
                         stock: p.stock,
                         weightKg: p.weightKg || 0.5,
                         imageUrls: [
-                          p.images[0]?.url || '',
-                          p.images[1]?.url || '',
-                          p.images[2]?.url || '',
-                          p.images[3]?.url || '',
+                          p.images?.[0]?.url || '',
+                          p.images?.[1]?.url || '',
+                          p.images?.[2]?.url || '',
+                          p.images?.[3]?.url || '',
                         ],
                         isNewArrival: p.isNewArrival,
                         isActive: p.isActive,
                       });
                       setShowForm(true);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
                     className="text-xs text-[#671F32] hover:underline"
                   >

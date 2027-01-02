@@ -174,13 +174,15 @@ router.get('/:slugOrId', async (req, res, next) => {
       return res.status(404).json({ message: 'Product not found' });
     }
 
-    const related = await Product.find({
-      isActive: true,
-      category: product.category._id,
-      _id: { $ne: product._id },
-    })
-      .populate('category', 'name slug')
-      .limit(4);
+    const related = product.category?._id
+      ? await Product.find({
+          isActive: true,
+          category: product.category._id,
+          _id: { $ne: product._id },
+        })
+          .populate('category', 'name slug')
+          .limit(4)
+      : [];
 
     res.json({ product, related });
   } catch (err) {

@@ -55,7 +55,10 @@ export function ProductDetailPage() {
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ['product', slug],
-    queryFn: () => apiFetch<{ product: Product; related: Product[] }>(`/api/products/${slug}`),
+    queryFn: () =>
+      apiFetch<{ product: Product; related: Product[] }>(
+        `/api/products/${encodeURIComponent(slug || '')}`
+      ),
     enabled: Boolean(slug),
   });
 
@@ -245,10 +248,14 @@ export function ProductDetailPage() {
             Home
           </Link>
           <span>/</span>
-          <Link to={`/shop?category=${product.category?.slug}`} className="hover:text-[#671F32]">
-            {product.category?.name}
-          </Link>
-          <span>/</span>
+          {product.category && (
+            <>
+              <Link to={`/shop?category=${product.category.slug}`} className="hover:text-[#671F32]">
+                {product.category.name}
+              </Link>
+              <span>/</span>
+            </>
+          )}
           <span className="text-[#24201E] truncate">{product.name}</span>
         </nav>
 
